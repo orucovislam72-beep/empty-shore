@@ -201,12 +201,7 @@ func _update_shadows() -> void:
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	if Settings.data.auto_quality and _auto_quality.tick(delta, Engine.get_frames_per_second()):
-		if Settings.data.lower_quality_step():
-			Settings.commit()
-			var name_key: String = "PRESET_" + Settings.data.quality_preset.to_upper()
-			Events.quality_auto_lowered.emit(Settings.data.quality_preset)
-			Events.toast_requested.emit(tr("TOAST_QUALITY_LOWERED") % tr(name_key))
+	_tick_auto_quality(delta, Engine.get_frames_per_second())
 	if session == null:
 		return
 	if _pending_spawn:
@@ -756,6 +751,17 @@ func _quit_to_menu() -> void:
 
 
 # --- Сигналы сессии ---------------------------------------------------------
+
+## Отдельный вход для детерминированной проверки FPS → настройки → сообщение HUD.
+## В игре вызывается из _process с реальным FPS, не подменяет замеры на устройстве.
+func _tick_auto_quality(delta: float, fps: float) -> void:
+	if Settings.data.auto_quality and _auto_quality.tick(delta, fps):
+		if Settings.data.lower_quality_step():
+			Settings.commit()
+			var name_key: String = "PRESET_" + Settings.data.quality_preset.to_upper()
+			Events.quality_auto_lowered.emit(Settings.data.quality_preset)
+			Events.toast_requested.emit(tr("TOAST_QUALITY_LOWERED") % tr(name_key))
+
 
 func _on_notice(key: String, item_id: String) -> void:
 	var text: String = tr(key)
