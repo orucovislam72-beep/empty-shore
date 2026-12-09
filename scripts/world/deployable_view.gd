@@ -4,6 +4,9 @@ extends Node3D
 ## с этапа 2 — ящик и знамя базы (со столкновениями, чтобы на них нельзя было встать внутрь).
 ## Слушает сигналы логики; общие сетки и материалы создаются один раз.
 ## Свет костра — один OmniLight3D без теней на каждый горящий костёр.
+## Модели костра, верстака, ящика, спальника и кровати — Kenney Survival Kit (CC0, assets/models/survival,
+## см. CREDITS.md) в палитре игры; пламя и знамя — процедурные. Нет файла модели — процедурная замена.
+## Габариты моделей совпадают с прежними, столкновения не зависят от моделей.
 
 const FLICKER_SPEED: float = 9.0
 
@@ -125,20 +128,58 @@ func _mesh(key: String) -> Mesh:
 	if not _meshes.has(key):
 		match key:
 			"campfire_base":
-				_meshes[key] = _make_campfire_base()
+				_meshes[key] = _kit_mesh(key)
+				if _meshes[key] == null:
+					_meshes[key] = _make_campfire_base()
 			"flame":
 				_meshes[key] = _make_flame()
 			"workbench":
-				_meshes[key] = _make_workbench()
+				_meshes[key] = _kit_mesh(key)
+				if _meshes[key] == null:
+					_meshes[key] = _make_workbench()
 			"storage_box":
-				_meshes[key] = _make_storage_box()
+				_meshes[key] = _kit_mesh(key)
+				if _meshes[key] == null:
+					_meshes[key] = _make_storage_box()
 			"base_banner":
 				_meshes[key] = _make_banner()
 			"sleeping_bag":
-				_meshes[key] = _make_sleeping_bag()
+				_meshes[key] = _kit_mesh(key)
+				if _meshes[key] == null:
+					_meshes[key] = _make_sleeping_bag()
 			"bed":
-				_meshes[key] = _make_bed()
+				_meshes[key] = _kit_mesh(key)
+				if _meshes[key] == null:
+					_meshes[key] = _make_bed()
 	return _meshes[key]
+
+
+const KIT: String = "res://assets/models/survival/"
+const WOOD: Color = Color(0.55, 0.38, 0.23)
+const STONE: Color = Color(0.45, 0.45, 0.47)
+const IRON: Color = Color(0.42, 0.44, 0.47)
+const CLOTH: Color = Color(0.31, 0.42, 0.32)
+const PILLOW: Color = Color(0.6, 0.42, 0.27)
+## Модели Survival Kit: [файл, габарит (0 — по пропорциям), палитра по имени материала, поворот, сдвиг основания].
+const KIT_PARTS: Dictionary = {
+	"campfire_base": [["campfire-pit.glb", Vector3(1.3, 0.0, 0.0), {"clay": Color(0.36, 0.24, 0.15), "tan": STONE}]],
+	"workbench": [["workbench.glb", Vector3(0.0, 1.0, 0.0), {"clay": WOOD, "tan": Color(0.66, 0.5, 0.32), "steel": Color(0.5, 0.52, 0.55)}]],
+	"storage_box": [["chest.glb", Vector3(1.0, 0.7, 0.6), {"clay": WOOD, "steel": IRON}, true]],
+	"sleeping_bag": [["bedroll.glb", Vector3(0.8, 0.25, 1.9), {"red": CLOTH, "tan": PILLOW}]],
+	"bed": [["bedroll-frame.glb", Vector3(1.0, 0.42, 2.0), {"clay": Color(0.45, 0.3, 0.18)}],
+		["bedroll.glb", Vector3(0.9, 0.2, 1.85), {"red": CLOTH, "tan": PILLOW}, false, Vector3(0.0, 0.36, 0.0)]],
+}
+
+
+## Модель из частей Survival Kit одной поверхностью; null, если какого-то файла нет (тогда процедурная модель).
+static func _kit_mesh(key: String) -> Mesh:
+	var b: WorldMeshes.Builder = WorldMeshes.Builder.new()
+	for part: Array in KIT_PARTS[key]:
+		var rot: Basis = WorldMeshes.YAW_90 if part.size() > 3 and bool(part[3]) else Basis.IDENTITY
+		var at: Vector3 = part[4] if part.size() > 4 else Vector3.ZERO
+		if not WorldMeshes.add_model(b, KIT + String(part[0]), part[1], part[2], rot, Transform3D(Basis.IDENTITY, at)):
+			return null
+	return b.commit()
 
 
 ## Спальный мешок (этап 3): плоский валик и светлый край-подушка.

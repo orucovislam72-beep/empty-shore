@@ -9,6 +9,8 @@ extends SceneTree
 ## от точки появления), --pose=x,z,yaw_deg,pitch_deg (поставить игрока), --build=on|<деталь> (режим стройки),
 ## --open=storage|keypad|banner (открыть экран у дома), --wear=0.4 (износ всех деталей до доли прочности).
 ## Кадр без интерфейса (фон меню): --hud=off (скрыть HUD и предмет в руке), --look=yaw_deg,pitch_deg (повернуть взгляд на месте).
+## Витрина моделей перед камерой: --showcase=animals (олень, волк, медведь — те же сетки, что у AnimalView, но неподвижные)
+## или --showcase=props (ящик хранения, верстак, костёр, спальник, кровать через Deployables; ящики и бочка лута — сетки WorldMeshes).
 
 var _frames_left: int = 240
 var _out: String = "user://capture.png"
@@ -153,12 +155,43 @@ func _build_demo_house(s: SurvivalSession) -> void:
 	s.deployables.storages[_demo_banner].add("metal", 60)
 
 
+## Ставит модели полукругом в 5–8 м перед камерой, боком к ней.
+func _place_showcase(kind: String) -> void:
+	var s: SurvivalSession = current_scene.get("session")
+	var cam: Camera3D = root.get_viewport().get_camera_3d()
+	var origin: Vector3 = cam.global_position
+	var fwd: Vector3 = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right: Vector3 = fwd.cross(Vector3.UP)
+	var yaw: float = atan2(fwd.x, fwd.z)
+	var items: Array = []
+	if kind == "animals":
+		items = [["deer", -2.6, 6.5], ["wolf", 0.2, 5.0], ["bear", 3.0, 7.0]]
+	else:
+		items = [["@storage_box", -3.2, 4.2], ["@workbench_1", -1.1, 5.2], ["@campfire", 1.2, 4.4], ["@sleeping_bag", 3.2, 4.6],
+			["@bed", 5.0, 6.2], ["crate", -4.0, 7.4], ["crate_military", -1.8, 8.2], ["barrel", 0.6, 7.6]]
+	for it: Array in items:
+		var p: Vector3 = origin + fwd * float(it[2]) + right * float(it[1])
+		p.y = s.terrain.height_at(p.x, p.z)
+		var id: String = it[0]
+		if id.begins_with("@"):
+			s.deployables.place(id.substr(1), p, yaw + PI * 0.15, s.player_id)
+			continue
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = WorldMeshes.get_mesh(id)
+		current_scene.add_child(mi)
+		mi.global_transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5 + (0.35 if id != "barrel" else 0.0)), p)
+
+
 func _process(_delta: float) -> bool:
 	# Этап 3: ждём, пока мир под игроком подгрузится (персонаж включён), и только потом считаем кадры.
 	if current_scene != null and current_scene.has_method("is_world_ready") and not bool(current_scene.call("is_world_ready")):
 		return false
 	_setup_session()
 	_frames_left -= 1
+	if _frames_left == 60 and _opts.has("showcase") and current_scene != null:
+		_place_showcase(String(_opts["showcase"]))
 	if _frames_left == 10 and _opts.has("call") and current_scene != null:
 		current_scene.call(_opts["call"])
 	if _frames_left > 0:
