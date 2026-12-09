@@ -18,6 +18,9 @@ func _sample_chunks(n_nodes: int) -> Dictionary:
 		if not chunks.has(k):
 			chunks[k] = {"r": []}
 		(chunks[k]["r"] as Array).append([i % 50, i % 150, snappedf(float(i) * 0.5, 0.1)])
+	# При малом n_nodes чанк 3,4 ещё не создан узлами — создаём его для контейнеров и построек.
+	if not chunks.has("3,4"):
+		chunks["3,4"] = {"r": []}
 	chunks["3,4"]["l"] = [[2, 0.0, {"slots": [[0, "wood", 50, -1], [1, "bow", 1, 140]]}, 1], [5, 120.5, {}, 2]]
 	chunks["3,4"]["c"] = [["bag", 1.5, 2.25, -3.5, 0.0, 1700.0, "local", {"slots": [[0, "stone", 10, -1]]}, 3]]
 	chunks["3,4"]["p"] = [[0, ["foundation", "wood", 1, 2, 3, 0, 0, 300.0, "local", 1.0, 0, "", []]]]

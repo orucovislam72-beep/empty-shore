@@ -114,13 +114,16 @@ func test_projectile_hits_animal_with_gravity_drop() -> void:
 	pr.animals = a
 	pr.terrain = a.terrain
 	watch_signals(pr)
-	pr.fire(Vector3(0.0, 0.8, 0.0), Vector3(0.0, 0.0, -48.0), 42.0, 9.8, "arrow")
+	# С высоты 0,8 м стрела за 0,4 с полёта опускается на ~0,8 м и втыкается в землю перед волком,
+	# поэтому стреляем с высоты рук (1,4 м): к волку она опускается до его центра.
+	pr.fire(Vector3(0.0, 1.4, 0.0), Vector3(0.0, 0.0, -48.0), 42.0, 9.8, "arrow")
 	for k: int in 40:
 		pr.tick(1.0 / 60.0)
 	assert_eq(pr.count(), 0)
-	var params: Array = pr.get_signal_parameters("impact")
+	var params: Array = get_signal_parameters(pr, "impact")
 	assert_eq(params[0], Projectiles.Hit.ANIMAL)
 	assert_eq(params[1], w)
+	assert_lt((params[2] as Vector3).y, 1.0, "траектория опустилась под действием тяжести")
 	assert_almost_eq(a.hp[w], 80.0 - 42.0, 0.01, "урон стрелы")
 
 
@@ -132,7 +135,7 @@ func test_projectile_falls_to_ground() -> void:
 	for k: int in 120:
 		pr.tick(1.0 / 60.0)
 	assert_eq(pr.count(), 0)
-	var params: Array = pr.get_signal_parameters("impact")
+	var params: Array = get_signal_parameters(pr, "impact")
 	assert_eq(params[0], Projectiles.Hit.GROUND)
 	assert_between(-(params[2] as Vector3).z, 5.0, 15.0, "стрела упала по баллистике")
 

@@ -63,9 +63,16 @@ func test_landing_is_flat_beach_above_water() -> void:
 	for a: int in 8:
 		var d: Vector2 = Vector2(cos(a * TAU / 8.0), sin(a * TAU / 8.0)) * 8.0
 		assert_almost_eq(g.height_at(l.x + d.x, l.z + d.y), l.y, 0.01, "площадка ровная")
-	# Море рядом: в 60 м к югу (от центра острова) — вода.
-	var out: Vector2 = Vector2(l.x, l.z).normalized() * 60.0
-	assert_true(g.is_water(l.x + out.x, l.z + out.y), "море рядом с местом высадки")
+	assert_eq(g.biome_at(l.x, l.z), WorldGen.Biome.COAST, "высадка в биоме побережья")
+	# Море рядом: на луче от центра острова через высадку в пределах 60 м есть вода
+	# (ровно на 60 м может оказаться отмель чуть выше воды).
+	var dir: Vector2 = Vector2(l.x, l.z).normalized()
+	var sea: bool = false
+	for r: int in range(2, 61, 2):
+		if g.is_water(l.x + dir.x * r, l.z + dir.y * r):
+			sea = true
+			break
+	assert_true(sea, "море рядом с местом высадки")
 
 
 func test_coast_points_on_shore() -> void:
@@ -86,7 +93,9 @@ func test_chunk_grid_keys_round_trip() -> void:
 	assert_eq(grid.coord_of_index(grid.index_of_coord(Vector2i(7, 3))), Vector2i(7, 3))
 	assert_eq(ChunkGrid.parse_key("x,1"), Vector2i(-1, -1))
 	assert_almost_eq(grid.distance_to(Vector2i(10, 10), 0.0, 0.0), 0.0, 0.001)
-	assert_almost_eq(grid.distance_to(Vector2i(12, 10), 0.0, 0.0), 64.0, 0.001)
+	# Чанк 10 начинается в x = 0, чанк 11 — в 64 м, чанк 12 — в 128 м.
+	assert_almost_eq(grid.distance_to(Vector2i(11, 10), 0.0, 0.0), 64.0, 0.001)
+	assert_almost_eq(grid.distance_to(Vector2i(12, 10), 0.0, 0.0), 128.0, 0.001)
 
 
 func test_world_resource_layout_is_deterministic_and_chunked() -> void:
