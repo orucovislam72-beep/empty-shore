@@ -5,9 +5,6 @@ extends Control
 
 signal tapped(slot: int)
 
-const BG: Color = Color(0.11, 0.12, 0.13, 0.92)
-const BG_EMPTY: Color = Color(0.11, 0.12, 0.13, 0.6)
-const BORDER: Color = Color(0.32, 0.34, 0.36)
 const DUR_COLOR: Color = Color(0.55, 0.75, 0.45)
 
 var slot: int = 0
@@ -48,14 +45,14 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	var r: Rect2 = Rect2(Vector2.ZERO, size)
 	var empty: bool = _st == null or slot >= _st.size() or _st.is_empty(slot)
-	draw_rect(r, BG_EMPTY if empty else BG)
-	draw_rect(r, BORDER, false, 1.5)
+	# Ячейка — спрайт квадратной кнопки Kenney Mobile Controls (CC0), как в инвентаре.
+	draw_texture_rect(UiSkin.SLOT, r, false, Color(1.0, 1.0, 1.0, 0.7) if empty else Color.WHITE)
 	if empty:
 		return
 	var id: String = _st.slot_id(slot)
 	var tex: Texture2D = _icons.get_icon(id)
 	if tex != null:
-		var pad: float = size.x * 0.12
+		var pad: float = size.x * 0.16
 		draw_texture_rect(tex, Rect2(Vector2(pad, pad), size - Vector2(pad, pad) * 2.0), false)
 	var font: Font = get_theme_font(&"font", &"Label")
 	var n: int = _st.slot_count(slot)
@@ -63,12 +60,12 @@ func _draw() -> void:
 		var fs: int = int(clampf(size.y * 0.24, 16.0, 26.0))
 		var s: String = str(n)
 		var ts: Vector2 = font.get_string_size(s, HORIZONTAL_ALIGNMENT_RIGHT, -1, fs)
-		var p: Vector2 = Vector2(size.x - ts.x - 6.0, size.y - 8.0)
+		var p: Vector2 = Vector2(size.x - ts.x - 11.0, size.y - 13.0)
 		draw_string(font, p + Vector2(1.5, 1.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.0, 0.0, 0.0, 0.8))
 		draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.95, 0.93))
 	var maxd: int = _st.db.max_durability(id)
 	var d: int = _st.slot_durability(slot)
 	if maxd > 0 and d >= 0:
-		var w: float = (size.x - 12.0) * clampf(float(d) / float(maxd), 0.0, 1.0)
-		draw_rect(Rect2(6.0, size.y - 9.0, size.x - 12.0, 4.0), Color(0.0, 0.0, 0.0, 0.5))
-		draw_rect(Rect2(6.0, size.y - 9.0, w, 4.0), DUR_COLOR if d * 4 > maxd else Color(0.85, 0.35, 0.3))
+		var w: float = (size.x - 24.0) * clampf(float(d) / float(maxd), 0.0, 1.0)
+		draw_rect(Rect2(12.0, size.y - 15.0, size.x - 24.0, 4.0), Color(0.0, 0.0, 0.0, 0.5))
+		draw_rect(Rect2(12.0, size.y - 15.0, w, 4.0), DUR_COLOR if d * 4 > maxd else Color(0.85, 0.35, 0.3))

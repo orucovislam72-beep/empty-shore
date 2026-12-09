@@ -11,6 +11,7 @@ var _first_launch: bool = false
 
 
 func _ready() -> void:
+	UiSkin.install_theme()
 	data.configure(JsonData.load_dict(QUALITY_DATA_PATH))
 	var res: Dictionary = _file.read(SETTINGS_PATH)
 	if res["ok"]:

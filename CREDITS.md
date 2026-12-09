@@ -8,14 +8,20 @@
 | Open Sans (шрифт интерфейса по умолчанию, встроен в Godot) | The Open Sans Project Authors | https://github.com/googlefonts/opensans | OFL 1.1 | весь интерфейс | да (в составе движка) |
 | GUT — Godot Unit Test 9.7.1 | Tom "Butch" Wesley и участники | https://github.com/bitwes/Gut | MIT | `addons/gut`, тесты | нет (исключён в пресетах экспорта) |
 | Шрифты GUT: Anonymous Pro, Courier Prime, Lobster Two | авторы шрифтов, см. `addons/gut/fonts/OFL.txt` | https://github.com/bitwes/Gut/tree/main/addons/gut/fonts | OFL 1.1 | панель GUT в редакторе | нет |
+| Mobile Controls 1.0 (стик, круглые и квадратные кнопки, подсветка, значки действий; `assets/ui/controls/`) | Kenney | https://kenney.nl/assets/mobile-controls | CC0 1.0 | сенсорные кнопки и стик, ячейки инвентаря, полосы здоровья/сытости/воды, кнопки меню, пауза | да |
+| Game Icons (`assets/ui/icons/*.png`) | Kenney | https://kenney.nl/assets/game-icons | CC0 1.0 | значки меню и кнопок «Присесть», «Вещи», «Стройка» | да |
+| Crosshair Pack (`assets/ui/crosshair/crosshair020.png`) | Kenney | https://kenney.nl/assets/crosshair-pack | CC0 1.0 | прицел | да |
+| Nature Kit (`assets/models/nature/*.glb`) | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0 | деревья, камни, рудные камни, кусты в мире (цвета перекрашены под палитру игры) | да |
+| Russo One (`assets/fonts/RussoOne-Regular.ttf`) | Jovanny Lemonad | https://github.com/google/fonts/tree/main/ofl/russoone | OFL 1.1 (`assets/fonts/OFL-RussoOne.txt`) | заголовок и пункты главного меню | да |
+| Фон главного меню (`assets/ui/menu_background.jpg`) | кадр из самой игры (сцена с моделями Nature Kit), снят `tools/capture_scene.gd` | — | собственный рендер проекта | главное меню | да |
 
 | Иконка приложения «топор в скале и волна» (`assets/icons/source/icon_*.png`, производные `assets/icons/app_icon_*.png`, `adaptive_*_432.png`) | сгенерирована для проекта: Viktor AI image generation (модель gpt-image-2.5-sunburst, OpenAI GPT Image); уменьшение — Pillow (LANCZOS) | https://openai.com/policies/terms-of-use | собственная иконка проекта (сгенерирована по заказу; права на выход — у пользователя по условиям OpenAI), см. `docs/LICENSES.md` | иконка проекта и Android (обычная и адаптивная) | да |
 
 Собственные ассеты проекта (созданы для «Пустого Берега», без сторонних источников):
 - тема интерфейса `assets/ui_theme.tres`;
 - иконки предметов `assets/icons/items/*.svg` и показателей `assets/icons/hud/*.svg` — нарисованы вручную в SVG (плоский стиль);
-- процедурные модели: трава, вода (`scripts/world/test_terrain.gd`), деревья, камни, рудные камни, кусты
-  (`scripts/world/resource_view.gd`), костёр и верстак (`scripts/world/deployable_view.gd`), топор и кирка в руке
+- процедурные модели: трава, вода (`scripts/world/test_terrain.gd`); до перехода на Nature Kit — деревья, камни, рудные камни, кусты
+  (сейчас запасной вариант в `scripts/world/world_meshes.gd`, если модели нет), костёр и верстак (`scripts/world/deployable_view.gd`), топор и кирка в руке
   (`scripts/player/held_item_view.gd`) — строятся кодом из примитивов Godot;
 - этап 2: детали построек (фундамент, стена, проём, дверь, перекрытие, крыша, лестница, кодовый замок —
   `scripts/building/building_view.gd`), ящик и знамя базы (`scripts/world/deployable_view.gd`) — процедурные модели из примитивов;
@@ -24,3 +30,5 @@
   свой рисунок, исходник `assets/icons/source/adaptive_monochrome.svg`, PNG нарисован скриптом Pillow.
 
 Внешних моделей, текстур и звуков на этапах 1–2 нет; на этапе 2 сторонних ассетов не добавлено. Иконка этапа 0 (`app_icon.svg`) заменена сгенерированной иконкой.
+
+Спрайты интерфейса и модели природы — из бесплатных паков Kenney (CC0), лицензии лежат рядом с файлами (`License.txt`).

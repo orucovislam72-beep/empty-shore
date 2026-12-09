@@ -3,6 +3,7 @@ extends Control
 ## Пишет в лог время до показа меню.
 
 const GAME_SCENE: String = "res://scenes/main/game.tscn"
+const BACKGROUND: String = "res://assets/ui/menu_background.jpg"
 
 var _menu_box: VBoxContainer
 var _confirm_box: VBoxContainer
@@ -19,30 +20,41 @@ func _ready() -> void:
 		return
 	print("[boot] main menu ready: %d ms since engine start" % Time.get_ticks_msec())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Color(0.07, 0.08, 0.09)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_build_background()
 
+	# Левая колонка: заголовок и пункты меню поверх затемнённой части фона.
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override(&"margin_left", 96)
+	margin.add_theme_constant_override(&"margin_right", 48)
+	add_child(margin)
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	margin.add_child(center)
 	_menu_box = VBoxContainer.new()
-	_menu_box.add_theme_constant_override(&"separation", 18)
+	_menu_box.add_theme_constant_override(&"separation", 14)
 	center.add_child(_menu_box)
 
 	var title: Label = Label.new()
 	title.text = "GAME_TITLE"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override(&"font_size", 64)
+	title.theme_type_variation = &"TitleLabel"
+	title.uppercase = true
+	title.add_theme_font_size_override(&"font_size", 68)
+	title.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	title.add_theme_constant_override(&"shadow_offset_y", 4)
 	_menu_box.add_child(title)
+	var rule: ColorRect = ColorRect.new()
+	rule.color = UiSkin.ACCENT
+	rule.custom_minimum_size = Vector2(96.0, 4.0)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_menu_box.add_child(rule)
 	var subtitle: Label = Label.new()
 	subtitle.text = "MENU_SUBTITLE"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_color_override(&"font_color", Color(0.62, 0.65, 0.67))
+	subtitle.add_theme_color_override(&"font_color", Color(0.78, 0.8, 0.8))
+	subtitle.add_theme_font_size_override(&"font_size", 24)
 	_menu_box.add_child(subtitle)
 	var spacer: Control = Control.new()
-	spacer.custom_minimum_size = Vector2(0.0, 24.0)
+	spacer.custom_minimum_size = Vector2(0.0, 18.0)
 	_menu_box.add_child(spacer)
 
 	var has_save: bool = SaveGame.has_slot(SaveGame.MAIN_SLOT)
@@ -71,14 +83,10 @@ func _ready() -> void:
 	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	q.custom_minimum_size = Vector2(560.0, 0.0)
 	_confirm_box.add_child(q)
-	var yes: Button = Button.new()
-	yes.text = "MENU_NEW_GAME_YES"
-	yes.custom_minimum_size = Vector2(420.0, 80.0)
+	var yes: Button = _styled(Button.new(), "MENU_NEW_GAME_YES")
 	yes.pressed.connect(_start_new_game)
 	_confirm_box.add_child(yes)
-	var no: Button = Button.new()
-	no.text = "UI_BACK"
-	no.custom_minimum_size = Vector2(420.0, 80.0)
+	var no: Button = _styled(Button.new(), "UI_BACK")
 	no.pressed.connect(_cancel_new_game)
 	_confirm_box.add_child(no)
 
@@ -99,11 +107,53 @@ func _ready() -> void:
 
 
 func _menu_button(key: String) -> Button:
-	var b: Button = Button.new()
-	b.text = key
-	b.custom_minimum_size = Vector2(420.0, 80.0)
+	var b: Button = _styled(Button.new(), key)
 	_menu_box.add_child(b)
 	return b
+
+
+## Пункт меню: спрайт кнопки из темы, значок Kenney Game Icons (CC0) слева, шрифт заголовков.
+func _styled(b: Button, key: String) -> Button:
+	b.text = key
+	b.custom_minimum_size = Vector2(440.0, 76.0)
+	b.theme_type_variation = &"TitleButton"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.icon = UiSkin.icon(UiSkin.MENU_ICONS.get(key, ""))
+	b.add_theme_constant_override(&"icon_max_width", 34)
+	b.add_theme_constant_override(&"h_separation", 20)
+	b.add_theme_font_size_override(&"font_size", 28)
+	return b
+
+
+## Фон меню: кадр из самой игры (берег на закате, см. CREDITS.md), слева затемнение под текст.
+func _build_background() -> void:
+	var base: ColorRect = ColorRect.new()
+	base.color = Color(0.07, 0.08, 0.09)
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(base)
+	var tex: Texture2D = UiSkin.icon(BACKGROUND)
+	if tex != null:
+		var pic: TextureRect = TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pic)
+	var g: Gradient = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.42, 0.75])
+	g.colors = PackedColorArray([Color(0.05, 0.06, 0.07, 0.94), Color(0.05, 0.06, 0.07, 0.78), Color(0.05, 0.06, 0.07, 0.0)])
+	var gt: GradientTexture2D = GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 4
+	var shade: TextureRect = TextureRect.new()
+	shade.texture = gt
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 
 
 func _on_continue() -> void:
@@ -153,9 +203,7 @@ func _build_net_box(center: CenterContainer) -> void:
 	_net_address.text = "127.0.0.1"
 	_net_address.custom_minimum_size = Vector2(420.0, 72.0)
 	_net_box.add_child(_net_address)
-	var go: Button = Button.new()
-	go.text = "MENU_CONNECT"
-	go.custom_minimum_size = Vector2(420.0, 80.0)
+	var go: Button = _styled(Button.new(), "MENU_CONNECT")
 	go.pressed.connect(_on_connect)
 	_net_box.add_child(go)
 	_net_status = Label.new()
@@ -163,9 +211,7 @@ func _build_net_box(center: CenterContainer) -> void:
 	_net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_net_status.custom_minimum_size = Vector2(420.0, 0.0)
 	_net_box.add_child(_net_status)
-	var back: Button = Button.new()
-	back.text = "UI_BACK"
-	back.custom_minimum_size = Vector2(420.0, 80.0)
+	var back: Button = _styled(Button.new(), "UI_BACK")
 	back.pressed.connect(_close_net)
 	_net_box.add_child(back)
 	Net.state_changed.connect(_on_net_state)

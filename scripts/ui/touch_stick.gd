@@ -5,9 +5,6 @@ extends Control
 ## с силой нажатия, так что персонаж читает его так же, как клавиатуру и геймпад.
 ## Двойной толчок вперёд — автобег (Events.autorun_toggle_requested).
 
-const COLOR_BASE: Color = Color(0.09, 0.1, 0.11, 0.45)
-const COLOR_RING: Color = Color(0.85, 0.87, 0.88, 0.6)
-const COLOR_KNOB: Color = Color(0.85, 0.87, 0.88, 0.85)
 
 var radius: float = 110.0
 var idle_center: Vector2 = Vector2.ZERO
@@ -91,7 +88,12 @@ static func _apply_axis(negative: StringName, positive: StringName, v: float) ->
 
 
 func _draw() -> void:
+	# Спрайты стика из пака Kenney Mobile Controls (CC0): основание со стрелками и ручка.
 	var c: Vector2 = _center - global_position
-	draw_circle(c, radius, COLOR_BASE, true, -1.0, true)
-	draw_arc(c, radius, 0.0, TAU, 64, COLOR_RING, 2.0, true)
-	draw_circle(c + _knob, radius * 0.42, COLOR_KNOB, true, -1.0, true)
+	var pad: Rect2 = Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	draw_texture_rect(UiSkin.STICK_PAD, pad, false, Color(1.0, 1.0, 1.0, 0.85))
+	if _finger != -1:
+		draw_texture_rect(UiSkin.STICK_PAD_HL, pad, false, UiSkin.HL_TINT)
+	var nub_r: float = radius * 0.46
+	var k: Vector2 = c + _knob
+	draw_texture_rect(UiSkin.STICK_NUB, Rect2(k - Vector2(nub_r, nub_r), Vector2(nub_r, nub_r) * 2.0), false, Color(1.25, 1.25, 1.3) if _finger != -1 else Color.WHITE)

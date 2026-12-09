@@ -1,8 +1,8 @@
 class_name WorldMeshes
 extends RefCounted
-## Процедурные low-poly модели мира (свои, без сторонних ассетов). Каждая модель — одна поверхность
-## с цветами вершин и общим материалом: один draw call на MultiMesh (с этапа 3; на этапе 1–2 деревья,
-## руда и кусты были из двух поверхностей). Модели строятся один раз и кэшируются.
+## Low-poly модели мира. Деревья, камни, руда и кусты — модели Kenney Nature Kit (CC0, assets/models/nature,
+## см. CREDITS.md), остальное — процедурные модели из примитивов. Каждая модель сводится в одну поверхность
+## с цветами вершин и общим материалом: один draw call на MultiMesh. Модели строятся один раз и кэшируются.
 
 static var _cache: Dictionary = {}
 static var _material: StandardMaterial3D
@@ -25,10 +25,19 @@ class Builder:
 	var indices: PackedInt32Array = PackedInt32Array()
 
 	func add(pm: PrimitiveMesh, xf: Transform3D, color: Color) -> void:
-		var arrs: Array = pm.get_mesh_arrays()
+		add_arrays(pm.get_mesh_arrays(), xf, color)
+
+	## Поверхность из массивов Mesh (примитив или модель) одним цветом; без индексов — по треугольникам подряд.
+	func add_arrays(arrs: Array, xf: Transform3D, color: Color) -> void:
 		var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL]
-		var idx: PackedInt32Array = arrs[Mesh.ARRAY_INDEX]
+		var idx: PackedInt32Array = PackedInt32Array()
+		if arrs[Mesh.ARRAY_INDEX] != null:
+			idx = arrs[Mesh.ARRAY_INDEX]
+		if idx.is_empty():
+			idx.resize(v.size())
+			for k: int in v.size():
+				idx[k] = k
 		var base: int = verts.size()
 		var nb: Basis = xf.basis.inverse().transposed()
 		for i: int in v.size():
@@ -57,13 +66,21 @@ static func get_mesh(id: String) -> Mesh:
 	var m: Mesh
 	match id:
 		"tree":
-			m = _tree()
+			m = _model(MODEL_TREE, Vector3(2.8, 6.0, 2.8), TREE_COLORS, "")
+			if m == null:
+				m = _tree()
 		"rock":
-			m = _rock(Color(0.5, 0.5, 0.52), Color(0.0, 0.0, 0.0, 0.0))
+			m = _model(MODEL_ROCK, Vector3(2.2, 1.25, 2.1), ROCK_COLORS, "")
+			if m == null:
+				m = _rock(Color(0.5, 0.5, 0.52), Color(0.0, 0.0, 0.0, 0.0))
 		"ore":
-			m = _rock(Color(0.42, 0.38, 0.35), Color(0.85, 0.55, 0.22))
+			m = _model(MODEL_ORE, Vector3(2.2, 1.1, 1.9), ORE_COLORS, "crystals")
+			if m == null:
+				m = _rock(Color(0.42, 0.38, 0.35), Color(0.85, 0.55, 0.22))
 		"bush":
-			m = _bush()
+			m = _model(MODEL_BUSH, Vector3(1.5, 0.95, 1.5), BUSH_COLORS, "berries")
+			if m == null:
+				m = _bush()
 		"crate":
 			m = _crate(Color(0.55, 0.38, 0.22), Color(0.38, 0.25, 0.14))
 		"crate_military":
@@ -87,6 +104,104 @@ static func get_mesh(id: String) -> Mesh:
 			m = BoxMesh.new()
 	_cache[id] = m
 	return m
+
+
+# --- Модели Kenney Nature Kit (CC0) ------------------------------------------------------
+
+const MODEL_TREE: String = "res://assets/models/nature/tree_pineSmallC.glb"
+const MODEL_ROCK: String = "res://assets/models/nature/stone_largeD.glb"
+const MODEL_ORE: String = "res://assets/models/nature/stone_largeF.glb"
+const MODEL_BUSH: String = "res://assets/models/nature/plant_bushDetailed.glb"
+## Цвета по имени материала модели (начало имени): палитра игры вместо цветов пака.
+const TREE_COLORS: Dictionary = {"wood": Color(0.4, 0.27, 0.18), "leafs": Color(0.2, 0.4, 0.25)}
+const ROCK_COLORS: Dictionary = {"stone": Color(0.53, 0.53, 0.55), "_default": Color(0.44, 0.44, 0.47)}
+const ORE_COLORS: Dictionary = {"stone": Color(0.43, 0.39, 0.36), "_default": Color(0.85, 0.55, 0.22)}
+const BUSH_COLORS: Dictionary = {"grass": Color(0.24, 0.44, 0.23)}
+
+
+## Модель из файла, вписанная в габарит size (основание в нуле); null, если файла нет (тогда процедурная замена).
+## extra: "berries" — ягоды на кусте, "crystals" — кристаллы руды, "" — без деталей.
+static func _model(path: String, size: Vector3, palette: Dictionary, extra: String) -> ArrayMesh:
+	var b: Builder = Builder.new()
+	if not add_model(b, path, size, palette):
+		return null
+	match extra:
+		"berries":
+			_berries(b, size)
+		"crystals":
+			_ore_crystals(b, size)
+	return b.commit()
+
+
+## Добавляет все поверхности модели (glb) в Builder: цвет из палитры по имени материала, масштаб под size.
+static func add_model(b: Builder, path: String, size: Vector3, palette: Dictionary) -> bool:
+	if not ResourceLoader.exists(path):
+		push_warning("WorldMeshes: нет модели %s" % path)
+		return false
+	var scene: PackedScene = load(path) as PackedScene
+	if scene == null:
+		return false
+	var root: Node = scene.instantiate()
+	var parts: Array = []
+	_collect_meshes(root, Transform3D.IDENTITY, parts)
+	root.free()
+	if parts.is_empty():
+		return false
+	var lo: Vector3 = Vector3.INF
+	var hi: Vector3 = -Vector3.INF
+	for part: Array in parts:
+		var aabb: AABB = (part[1] as Transform3D) * (part[0] as Mesh).get_aabb()
+		lo = lo.min(aabb.position)
+		hi = hi.max(aabb.end)
+	var ext: Vector3 = (hi - lo).max(Vector3(0.001, 0.001, 0.001))
+	var center: Vector3 = Vector3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
+	var fit: Transform3D = Transform3D(Basis.from_scale(size / ext), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -center)
+	for part: Array in parts:
+		var mesh: Mesh = part[0]
+		var xf: Transform3D = fit * (part[1] as Transform3D)
+		for si: int in mesh.get_surface_count():
+			b.add_arrays(mesh.surface_get_arrays(si), xf, _surface_color(mesh, si, palette))
+	return true
+
+
+static func _collect_meshes(n: Node, xf: Transform3D, out: Array) -> void:
+	var t: Transform3D = xf
+	if n is Node3D:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		out.append([(n as MeshInstance3D).mesh, t])
+	for c: Node in n.get_children():
+		_collect_meshes(c, t, out)
+
+
+static func _surface_color(mesh: Mesh, si: int, palette: Dictionary) -> Color:
+	var mat: Material = mesh.surface_get_material(si)
+	var mat_name: String = mat.resource_name if mat != null else ""
+	for key: String in palette:
+		if mat_name.begins_with(key):
+			return palette[key]
+	if mat is BaseMaterial3D:
+		return (mat as BaseMaterial3D).albedo_color
+	return Color(0.5, 0.5, 0.5)
+
+
+## Ягоды на кусте.
+static func _berries(b: Builder, size: Vector3) -> void:
+	var berry: SphereMesh = _sphere(0.11, 0.22, 5, 2)
+	var h: float = size.y
+	for p: Vector3 in [Vector3(0.42, 0.55, 0.3), Vector3(-0.38, 0.62, 0.28), Vector3(0.05, 0.7, -0.45), Vector3(-0.15, 0.9, 0.05), Vector3(0.3, 0.45, -0.35)]:
+		b.add(berry, Transform3D(Basis.IDENTITY, Vector3(p.x, p.y * h, p.z)), Color(0.72, 0.17, 0.22))
+
+
+## Кристаллы руды, торчащие из камня.
+static func _ore_crystals(b: Builder, size: Vector3) -> void:
+	var crystal: CylinderMesh = _cyl(0.0, 0.16, 0.45, 4)
+	crystal.cap_top = false
+	for p: Vector3 in [Vector3(0.4, 0.75, 0.25), Vector3(-0.45, 0.65, -0.15), Vector3(0.1, 0.9, -0.35)]:
+		var pos: Vector3 = Vector3(p.x, p.y * size.y, p.z)
+		var nd: Vector3 = Vector3(p.x, 0.8, p.z).normalized()
+		var basis: Basis = Basis.looking_at(nd, Vector3.FORWARD if absf(nd.y) > 0.9 else Vector3.UP) * Basis(Vector3.RIGHT, -PI * 0.5)
+		b.add(crystal, Transform3D(basis, pos), Color(0.9, 0.58, 0.22))
 
 
 static func _cyl(top: float, bottom: float, h: float, seg: int, caps: bool = true) -> CylinderMesh:
