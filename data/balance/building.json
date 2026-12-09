@@ -22,6 +22,12 @@
 		"metal": {"name": "MAT_METAL", "decay_full_s": 28800.0, "upkeep_fraction_per_hour": 0.05}
 	},
 	"material_order": ["wood", "stone", "metal"],
+	"damage_rules": {
+		"_comment": "Этап 5. Множитель урона по материалу детали и виду урона: melee — удар инструментом/оружием, projectile — стрела или пуля, explosive — взрывчатка. 0 — этим видом урона материал не пробить.",
+		"wood": {"melee": 0.2, "projectile": 0.05, "explosive": 1.0},
+		"stone": {"melee": 0.02, "projectile": 0.0, "explosive": 1.0},
+		"metal": {"melee": 0.0, "projectile": 0.0, "explosive": 0.8}
+	},
 	"pieces": {
 		"foundation": {"name": "PIECE_FOUNDATION", "slot": "cell", "materials": {
 			"wood": {"cost": {"wood": 60}, "hp": 300},

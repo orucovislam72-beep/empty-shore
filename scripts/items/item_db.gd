@@ -10,6 +10,8 @@ const KIND_FOOD: String = "food"
 const KIND_DEPLOYABLE: String = "deployable"
 const KIND_WEAPON: String = "weapon"
 const KIND_AMMO: String = "ammo"
+const KIND_EXPLOSIVE: String = "explosive"
+const KIND_BLUEPRINT: String = "blueprint"
 const WEAPON_NONE: String = ""
 const WEAPON_MELEE: String = "melee"
 const WEAPON_BOW: String = "bow"
@@ -153,3 +155,17 @@ func deploy_type(id: String) -> String:
 
 func equip_slot(id: String) -> String:
 	return String(get_def(id).get("equip", ""))
+
+
+## Этап 5: параметры взрывчатки (damage, radius_m, fuse_s, reach_m); {} — не взрывчатка.
+func explosive(id: String) -> Dictionary:
+	if kind(id) != KIND_EXPLOSIVE:
+		return {}
+	return get_def(id).get("explosive", {})
+
+
+## Этап 5: рецепт, который открывает чертёж ("" — не чертёж).
+func blueprint_recipe(id: String) -> String:
+	if kind(id) != KIND_BLUEPRINT:
+		return ""
+	return String(get_def(id).get("blueprint", ""))

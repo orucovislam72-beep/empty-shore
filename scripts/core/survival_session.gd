@@ -28,10 +28,16 @@ signal fired(weapon_id: String)
 signal intent(act: int, arg: int, text: String)
 ## Перезарядка началась (seconds > 0) или закончилась (0).
 signal reload_changed(seconds: float)
+## Этап 5: сработал заряд взрывчатки (для эффекта в сцене).
+signal exploded(pos: Vector3, radius: float)
 
 const GAME_CFG_PATH: String = "res://data/balance/game.json"
+## Виды урона по постройкам (правила — data/balance/building.json, damage_rules).
+const DMG_MELEE: String = "melee"
+const DMG_PROJECTILE: String = "projectile"
+const DMG_EXPLOSIVE: String = "explosive"
 
-enum Primary { NONE, SWING, EAT, PLACE, SHOOT }
+enum Primary { NONE, SWING, EAT, PLACE, SHOOT, LEARN, PLANT }
 enum Interact { NONE, DRINK, REFUEL, OPEN_DOOR, CLOSE_DOOR, UNLOCK, STORAGE, CLAIM, LOOT }
 ## Результат строительного действия.
 enum Build { OK, BAD_PLACE, NO_PRIVILEGE, NO_RESOURCES, NO_TARGET, MAX_LEVEL, FULL_HP, NO_LOCK_ITEM, BAD_CODE, LOCKED }
@@ -83,6 +89,8 @@ var _reload_left: float = 0.0
 var _reload_slot: int = -1
 var _respawn_cd: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Поставленные заряды: {"pos": Vector3, "left": float, "item": String}.
+var _charges: Array[Dictionary] = []
 
 
 ## Создаёт сессию с данными из data/. field — уже сгенерированные ресурсные узлы; p_containers — точки
@@ -210,6 +218,7 @@ func tick_player(delta: float) -> void:
 	stats.tick(delta)
 	projectiles.tick(delta)
 	_tick_reload(delta)
+	_tick_charges(delta)
 	for k: Variant in _respawn_cd.keys():
 		_respawn_cd[k] = float(_respawn_cd[k]) - delta
 		if float(_respawn_cd[k]) <= 0.0:
@@ -266,6 +275,10 @@ func primary_kind() -> Primary:
 			return Primary.EAT
 		ItemDB.KIND_DEPLOYABLE:
 			return Primary.PLACE
+		ItemDB.KIND_BLUEPRINT:
+			return Primary.LEARN
+		ItemDB.KIND_EXPLOSIVE:
+			return Primary.PLANT
 		_:
 			return Primary.SHOOT if items.is_ranged(active_item()) else Primary.SWING
 
@@ -288,6 +301,12 @@ func primary(origin: Vector3, dir: Vector3, feet: Vector3, yaw: float) -> Primar
 		Primary.SHOOT:
 			_swing_cd = items.swing_time(active_item())
 			return Primary.SHOOT if fire(origin, dir) else Primary.NONE
+		Primary.LEARN:
+			_swing_cd = 0.4
+			return Primary.LEARN if learn_slot(active_slot) else Primary.NONE
+		Primary.PLANT:
+			_swing_cd = 1.0
+			return Primary.PLANT if plant(origin, dir) else Primary.NONE
 		_:
 			_swing_cd = items.swing_time(active_item())
 			melee(origin, dir)
@@ -300,6 +319,17 @@ func melee(origin: Vector3, dir: Vector3) -> void:
 	var a: int = animals.find_hit(origin, dir, items.melee_range(tool))
 	var at: float = animals.last_hit_t
 	var node: int = resources.find_target(origin, dir)
+	# Этап 5: деталь постройки на луче ближе животного и узла — удар по ней (правила материалов).
+	var b: int = building.find_target(origin, dir, items.melee_range(tool))
+	if b >= 0:
+		var tb: float = BuildingGrid.ray_aabb(origin, dir, building.piece_aabb(b))
+		var node_t: float = INF if node < 0 else (resources.hit_center(node) - origin).dot(dir)
+		if tb <= node_t and (a < 0 or tb <= at):
+			damage_piece(b, items.melee_damage(tool), DMG_MELEE)
+			hit_confirmed.emit(Projectiles.Hit.PIECE)
+			if (items.is_tool(tool) or items.is_weapon(tool)) and inventory.wear(active_slot):
+				notice.emit("NOTICE_TOOL_BROKE", tool)
+			return
 	if a >= 0 and (node < 0 or at <= (resources.hit_center(node) - origin).dot(dir)):
 		animals.damage(a, items.melee_damage(tool), player_position)
 		hit_confirmed.emit(Projectiles.Hit.ANIMAL)
@@ -431,6 +461,87 @@ func eat_slot(slot: int) -> bool:
 	inventory.remove_at(slot, 1)
 	notice.emit("NOTICE_ATE", id)
 	return true
+
+
+# --- Рейды и чертежи (этап 5) ------------------------------------------------
+
+## Урон по детали с учётом материала и вида урона. true — деталь разрушена.
+func damage_piece(id: int, amount: float, kind: String) -> bool:
+	if not building.is_alive(id):
+		return false
+	var m: float = building.defs.damage_mult(building.p_mat[id], kind)
+	if m <= 0.0 or amount <= 0.0:
+		return false
+	var removed: PackedInt32Array = building.damage(id, amount * m)
+	if removed.is_empty():
+		return false
+	_settle_deployables()
+	return true
+
+
+## Изучить чертёж из ячейки: рецепт открывается навсегда, чертёж расходуется.
+func learn_slot(slot: int) -> bool:
+	var id: String = inventory.slot_id(slot)
+	if inventory.is_empty(slot):
+		return false
+	var rid: String = items.blueprint_recipe(id)
+	if rid.is_empty() or not crafting.has_recipe(rid):
+		return false
+	if not crafting.learn(rid):
+		notice.emit("NOTICE_BLUEPRINT_KNOWN", crafting.result_of(rid))
+		return false
+	inventory.remove_at(slot, 1)
+	notice.emit("NOTICE_BLUEPRINT_LEARNED", crafting.result_of(rid))
+	return true
+
+
+## Поставить заряд из активной ячейки на деталь под прицелом; сработает через fuse_s.
+func plant(origin: Vector3, dir: Vector3) -> bool:
+	var id: String = active_item()
+	var ex: Dictionary = items.explosive(id)
+	if ex.is_empty():
+		return false
+	var b: int = building.find_target(origin, dir, JsonData.get_float(ex, "reach_m", 4.5))
+	if b < 0:
+		notice.emit("NOTICE_CHARGE_NO_TARGET", id)
+		return false
+	var t: float = maxf(BuildingGrid.ray_aabb(origin, dir, building.piece_aabb(b)), 0.0)
+	inventory.remove_at(active_slot, 1)
+	_charges.append({"pos": origin + dir * t, "left": JsonData.get_float(ex, "fuse_s", 5.0), "item": id})
+	notice.emit("NOTICE_CHARGE_PLANTED", id)
+	return true
+
+
+func charges_count() -> int:
+	return _charges.size()
+
+
+func _tick_charges(delta: float) -> void:
+	var i: int = _charges.size() - 1
+	while i >= 0:
+		var c: Dictionary = _charges[i]
+		c["left"] = float(c["left"]) - delta
+		if float(c["left"]) <= 0.0:
+			_charges.remove_at(i)
+			detonate(c["pos"], String(c["item"]))
+		i -= 1
+
+
+## Взрыв: урон damage всем деталям в радиусе radius_m (по правилам материалов). Возвращает число разрушенных.
+func detonate(pos: Vector3, item: String) -> int:
+	var ex: Dictionary = items.explosive(item)
+	var dmg: float = JsonData.get_float(ex, "damage", 0.0)
+	var radius: float = JsonData.get_float(ex, "radius_m", 2.0)
+	var ids: PackedInt32Array = PackedInt32Array()
+	building.ids_within(pos, radius, ids)
+	var broken: int = 0
+	for id: int in ids:
+		if absf(building.piece_aabb(id).get_center().y - pos.y) > radius + building.defs.wall_h * 0.5:
+			continue
+		if damage_piece(id, dmg, DMG_EXPLOSIVE):
+			broken += 1
+	exploded.emit(pos, radius)
+	return broken
 
 
 ## Точка установки объекта перед игроком, на земле.
@@ -817,9 +928,11 @@ func _on_animal_died(kind: String, pos: Vector3, yaw: float) -> void:
 	notice.emit("NOTICE_ANIMAL_KILLED", "")
 
 
-func _on_projectile_impact(what: int, _target: int, _pos: Vector3, _ammo: String) -> void:
+func _on_projectile_impact(what: int, target: int, _pos: Vector3, ammo: String) -> void:
 	if what == Projectiles.Hit.ANIMAL:
 		hit_confirmed.emit(what)
+	elif what == Projectiles.Hit.PIECE and target >= 0:
+		damage_piece(target, items.ammo_damage(ammo), DMG_PROJECTILE)
 
 
 # --- Смерть -----------------------------------------------------------------

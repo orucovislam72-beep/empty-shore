@@ -310,6 +310,10 @@ func _update_target(feet: Vector3, yaw: float) -> void:
 				Events.primary_action_changed.emit("HUD_PLACE")
 			SurvivalSession.Primary.SHOOT:
 				Events.primary_action_changed.emit("HUD_SHOOT")
+			SurvivalSession.Primary.LEARN:
+				Events.primary_action_changed.emit("HUD_LEARN")
+			SurvivalSession.Primary.PLANT:
+				Events.primary_action_changed.emit("HUD_PLANT")
 			_:
 				Events.primary_action_changed.emit("HUD_ATTACK")
 

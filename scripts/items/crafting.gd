@@ -11,12 +11,14 @@ signal output_blocked(item_id: String)
 
 const DEFAULT_PATH: String = "res://data/recipes/recipes.json"
 
-enum Check { OK, UNKNOWN, MISSING_INGREDIENTS, NEED_STATION, QUEUE_FULL }
+enum Check { OK, UNKNOWN, MISSING_INGREDIENTS, NEED_STATION, QUEUE_FULL, NEED_BLUEPRINT }
 
 var db: ItemDB
 var max_queue: int = 8
 ## Очередь: {"recipe": String, "left": float}
 var queue: Array[Dictionary] = []
+## Изученные чертежи (этап 5): id рецепта → true. Сохраняются с игроком.
+var known: Dictionary = {}
 
 var _recipes: Dictionary = {}
 var _order: PackedStringArray = PackedStringArray()
@@ -81,9 +83,29 @@ func time_of(id: String) -> float:
 	return maxf(JsonData.get_float(recipe(id), "time", 1.0), 0.0)
 
 
+## Рецепт открывается только чертежом (поле blueprint: true).
+func needs_blueprint(id: String) -> bool:
+	return JsonData.get_bool(recipe(id), "blueprint", false)
+
+
+func is_known(id: String) -> bool:
+	return not needs_blueprint(id) or known.has(id)
+
+
+## Изучить чертёж рецепта. false — рецепта нет, чертёж не нужен или уже изучен.
+func learn(id: String) -> bool:
+	if not needs_blueprint(id) or known.has(id):
+		return false
+	known[id] = true
+	queue_changed.emit()
+	return true
+
+
 func check(recipe_id: String, inv: Inventory, stations: PackedStringArray) -> Check:
 	if not _recipes.has(recipe_id):
 		return Check.UNKNOWN
+	if needs_blueprint(recipe_id) and not known.has(recipe_id):
+		return Check.NEED_BLUEPRINT
 	var st: String = station_of(recipe_id)
 	if not st.is_empty() and not stations.has(st):
 		return Check.NEED_STATION
@@ -152,11 +174,17 @@ func to_dict() -> Dictionary:
 	var q: Array = []
 	for e: Dictionary in queue:
 		q.append([e["recipe"], e["left"]])
-	return {"queue": q}
+	return {"queue": q, "known": known.keys()}
 
 
 func from_dict(d: Dictionary) -> void:
 	queue.clear()
+	known.clear()
+	var kn: Variant = d.get("known", [])
+	if typeof(kn) == TYPE_ARRAY:
+		for k: Variant in kn:
+			if needs_blueprint(String(k)):
+				known[String(k)] = true
 	var q: Variant = d.get("queue", [])
 	if typeof(q) == TYPE_ARRAY:
 		for e: Variant in q:
