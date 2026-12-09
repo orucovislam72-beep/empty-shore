@@ -49,6 +49,9 @@ jobs:
       - name: Дымовой запуск сцен
         run: GODOT=~/godot/godot tools/smoke_run.sh
 
+      - name: Сервер и 2 бота (10 с)
+        run: GODOT=~/godot/godot tools/load_test.sh 10 2
+
   android:
     name: Сборка Android (APK/AAB)
     needs: test
@@ -114,6 +117,9 @@ jobs:
       - name: Debug APK
         run: GODOT=~/godot/godot tools/export_android.sh apk debug
 
+      - name: Выделенный сервер Linux (headless)
+        run: GODOT=~/godot/godot tools/export_server.sh
+
       - name: Release-ключ из секретов
         if: env.KEYSTORE_B64 != ''
         run: |
@@ -138,4 +144,10 @@ jobs:
         with:
           name: empty-shore-android-${{ github.sha }}
           path: build/android/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: empty-shore-server-linux-${{ github.sha }}
+          path: build/server/*
           if-no-files-found: error
