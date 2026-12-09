@@ -1,23 +1,23 @@
 class_name TouchButton
 extends Control
-## Круглая сенсорная кнопка. Нажатие отправляет действие InputMap через Input.parse_input_event,
+## Круглая сенсорная кнопка: спрайт кнопки и значок действия из пака Kenney Mobile Controls (CC0),
+## под значком — короткая подпись. Нажатие отправляет действие InputMap через Input.parse_input_event,
 ## поэтому для игры нет разницы между кнопкой на экране, клавиатурой и геймпадом.
 ## Касания распределяет TouchControls (мультитач), сама кнопка мышь не ловит.
 
-const COLOR_IDLE: Color = Color(0.09, 0.1, 0.11, 0.55)
-const COLOR_RING: Color = Color(0.85, 0.87, 0.88, 0.7)
-const COLOR_ACCENT: Color = Color(0.85, 0.63, 0.25, 0.9)
 
 var action: StringName = &""
 var label_key: String = ""
+var icon: Texture2D = null
 var toggle: bool = false
 var radius: float = 40.0
 var pressed: bool = false
 var _finger: int = -1
 
 
-func setup(p_action: StringName, p_label_key: String, p_toggle: bool = false) -> void:
+func setup(p_action: StringName, p_label_key: String, p_toggle: bool = false, p_icon: Texture2D = null) -> void:
 	action = p_action
+	icon = p_icon
 	label_key = p_label_key
 	toggle = p_toggle
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,12 +81,22 @@ func _set_pressed(value: bool) -> void:
 
 func _draw() -> void:
 	var c: Vector2 = size * 0.5
-	draw_circle(c, radius, COLOR_ACCENT if pressed else COLOR_IDLE, true, -1.0, true)
-	draw_arc(c, radius, 0.0, TAU, 48, COLOR_RING, 2.0, true)
-	if label_key.is_empty():
+	var rect: Rect2 = Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	draw_texture_rect(UiSkin.BUTTON_CIRCLE, rect, false, Color(1.3, 1.25, 1.2) if pressed else Color.WHITE)
+	if pressed:
+		draw_texture_rect(UiSkin.BUTTON_CIRCLE_HL, rect, false, UiSkin.HL_TINT)
+	var tint: Color = UiSkin.ACCENT if pressed else UiSkin.TEXT
+	var has_label: bool = not label_key.is_empty()
+	var icon_y: float = c.y - (radius * 0.16 if has_label else 0.0)
+	if icon != null:
+		var side: float = radius * (0.72 if has_label else 0.9)
+		draw_texture_rect(icon, Rect2(c.x - side * 0.5, icon_y - side * 0.5, side, side), false, tint)
+	if not has_label:
 		return
 	var font: Font = get_theme_font(&"font", &"Label")
-	var fs: int = int(clampf(radius * 0.36, 14.0, 30.0))
+	var fs: int = int(clampf(radius * 0.25, 12.0, 20.0)) if icon != null else int(clampf(radius * 0.36, 14.0, 30.0))
 	var text: String = tr(label_key)
 	var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-	draw_string(font, Vector2(c.x - ts.x * 0.5, c.y + fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.95, 0.93))
+	var ty: float = c.y + radius * 0.62 if icon != null else c.y + fs * 0.35
+	draw_string(font, Vector2(c.x - ts.x * 0.5 + 1.0, ty + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.0, 0.0, 0.0, 0.6))
+	draw_string(font, Vector2(c.x - ts.x * 0.5, ty), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)

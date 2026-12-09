@@ -36,7 +36,7 @@ func _ready() -> void:
 	for spec: Dictionary in BUTTONS:
 		var b: TouchButton = TouchButton.new()
 		b.name = String(spec["id"]).capitalize()
-		b.setup(spec["action"], spec["label"], spec.get("toggle", false))
+		b.setup(spec["action"], spec["label"], spec.get("toggle", false), UiSkin.icon(UiSkin.ACTION_ICONS.get(spec["id"], "")))
 		if spec.get("context", false):
 			b.visible = false
 		add_child(b)

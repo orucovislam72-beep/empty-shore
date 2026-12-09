@@ -8,6 +8,7 @@ extends SceneTree
 ## Этап 2: --house=on (демонстрационный дом из трёх материалов с дверью, замком, ящиком и знаменем к северу
 ## от точки появления), --pose=x,z,yaw_deg,pitch_deg (поставить игрока), --build=on|<деталь> (режим стройки),
 ## --open=storage|keypad|banner (открыть экран у дома), --wear=0.4 (износ всех деталей до доли прочности).
+## Кадр без интерфейса (фон меню): --hud=off (скрыть HUD и предмет в руке), --look=yaw_deg,pitch_deg (повернуть взгляд на месте).
 
 var _frames_left: int = 240
 var _out: String = "user://capture.png"
@@ -81,6 +82,14 @@ func _setup_session() -> void:
 		current_scene.call("set_build_mode", true)
 		if _opts["build"] != "on":
 			current_scene.call("_on_build_piece", String(_opts["build"]))
+	if _opts.has("look"):
+		var lv: PackedStringArray = String(_opts["look"]).split(",")
+		current_scene.get_node("Player").call("set_look", deg_to_rad(float(lv[0])), deg_to_rad(float(lv[1])))
+	if _opts.get("hud", "") == "off":
+		for path: String in ["Hud", "Player/Head/Camera/HeldItem"]:
+			var n: Node = current_scene.get_node_or_null(path)
+			if n != null:
+				n.set("visible", false)
 	match String(_opts.get("open", "")):
 		"storage":
 			current_scene.call("_open_screen")

@@ -63,8 +63,15 @@ func _ready() -> void:
 
 	_pause_button = Button.new()
 	_pause_button.name = "Pause"
-	_pause_button.text = "HUD_PAUSE"
-	_pause_button.custom_minimum_size = Vector2(120.0, 72.0)
+	# Квадратная кнопка со значком паузы (Kenney Mobile Controls, CC0); подпись — во всплывающей подсказке.
+	_pause_button.icon = UiSkin.ICON_PAUSE
+	_pause_button.tooltip_text = "HUD_PAUSE"
+	_pause_button.expand_icon = true
+	_pause_button.custom_minimum_size = Vector2(72.0, 72.0)
+	_pause_button.add_theme_constant_override(&"icon_max_width", 40)
+	_pause_button.add_theme_stylebox_override(&"normal", UiSkin.box(UiSkin.SLOT, 16.0, Vector2(16.0, 16.0)))
+	_pause_button.add_theme_stylebox_override(&"hover", UiSkin.box(UiSkin.SLOT, 16.0, Vector2(16.0, 16.0), Color(1.3, 1.3, 1.35)))
+	_pause_button.add_theme_stylebox_override(&"pressed", UiSkin.box(UiSkin.SLOT, 16.0, Vector2(16.0, 16.0), Color(1.6, 1.3, 0.8)))
 	_pause_button.focus_mode = Control.FOCUS_NONE
 	_pause_button.pressed.connect(func() -> void: Events.pause_requested.emit())
 	root.add_child(_pause_button)
