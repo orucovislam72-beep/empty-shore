@@ -1,7 +1,8 @@
 class_name WorldMeshes
 extends RefCounted
-## Low-poly модели мира. Деревья, камни, руда и кусты — модели Kenney Nature Kit (CC0, assets/models/nature,
-## см. CREDITS.md), остальное — процедурные модели из примитивов. Каждая модель сводится в одну поверхность
+## Low-poly модели мира. Деревья, камни, руда и кусты — модели Kenney Nature Kit (CC0, assets/models/nature),
+## ящики и бочки — Kenney Survival Kit (CC0, assets/models/survival), олень, волк и медведь — CC0-модели с OpenGameArt
+## (assets/models/animals), см. CREDITS.md; остальное — процедурные модели из примитивов. Каждая модель сводится в одну поверхность
 ## с цветами вершин и общим материалом: один draw call на MultiMesh. Модели строятся один раз и кэшируются.
 
 static var _cache: Dictionary = {}
@@ -82,19 +83,31 @@ static func get_mesh(id: String) -> Mesh:
 			if m == null:
 				m = _bush()
 		"crate":
-			m = _crate(Color(0.55, 0.38, 0.22), Color(0.38, 0.25, 0.14))
+			m = _model(MODEL_CRATE, Vector3(1.0, 0.7, 0.7), CRATE_COLORS, "", YAW_90)
+			if m == null:
+				m = _crate(Color(0.55, 0.38, 0.22), Color(0.38, 0.25, 0.14))
 		"crate_military":
-			m = _crate(Color(0.33, 0.4, 0.27), Color(0.22, 0.27, 0.18))
+			m = _model(MODEL_CRATE, Vector3(1.0, 0.7, 0.7), CRATE_MILITARY_COLORS, "", YAW_90)
+			if m == null:
+				m = _crate(Color(0.33, 0.4, 0.27), Color(0.22, 0.27, 0.18))
 		"barrel":
-			m = _barrel()
+			m = _model(MODEL_BARREL, Vector3(0.74, 1.0, 0.74), BARREL_COLORS, "")
+			if m == null:
+				m = _barrel()
 		"bag":
 			m = _bag()
 		"deer":
-			m = _quadruped(Color(0.55, 0.38, 0.24), Vector3(0.45, 0.55, 1.3), 0.95, 0.75, true)
+			m = _animal(MODEL_DEER, 1.75, DEER_COLORS, Basis.IDENTITY)
+			if m == null:
+				m = _quadruped(Color(0.55, 0.38, 0.24), Vector3(0.45, 0.55, 1.3), 0.95, 0.75, true)
 		"wolf":
-			m = _quadruped(Color(0.45, 0.45, 0.47), Vector3(0.36, 0.4, 1.1), 0.6, 0.5, false)
+			m = _animal(MODEL_WOLF, 1.5, WOLF_COLORS, Basis(Vector3.UP, -PI * 0.5))
+			if m == null:
+				m = _quadruped(Color(0.45, 0.45, 0.47), Vector3(0.36, 0.4, 1.1), 0.6, 0.5, false)
 		"bear":
-			m = _quadruped(Color(0.3, 0.21, 0.15), Vector3(0.9, 0.85, 1.8), 0.75, 0.6, false)
+			m = _animal(MODEL_BEAR, 2.3, BEAR_COLORS, Basis(Vector3.UP, PI))
+			if m == null:
+				m = _quadruped(Color(0.3, 0.21, 0.15), Vector3(0.9, 0.85, 1.8), 0.75, 0.6, false)
 		"arrow":
 			m = _arrow()
 		"grass":
@@ -119,11 +132,37 @@ const ORE_COLORS: Dictionary = {"stone": Color(0.43, 0.39, 0.36), "_default": Co
 const BUSH_COLORS: Dictionary = {"grass": Color(0.24, 0.44, 0.23)}
 
 
-## Модель из файла, вписанная в габарит size (основание в нуле); null, если файла нет (тогда процедурная замена).
-## extra: "berries" — ягоды на кусте, "crystals" — кристаллы руды, "" — без деталей.
-static func _model(path: String, size: Vector3, palette: Dictionary, extra: String) -> ArrayMesh:
+# --- Модели Kenney Survival Kit (CC0) и животные (CC0) ---------------------------------
+# Survival Kit переведён с текстуры-палитры на материалы по цвету (tools/assets/bake_colormap.py):
+# имена материалов — полосы палитры Kenney (clay — светлое дерево, tan — светлые доски, steel — металл и т. д.).
+
+const MODEL_CRATE: String = "res://assets/models/survival/box-large.glb"
+const MODEL_BARREL: String = "res://assets/models/survival/barrel.glb"
+const MODEL_DEER: String = "res://assets/models/animals/deer.glb"
+const MODEL_WOLF: String = "res://assets/models/animals/wolf.glb"
+const MODEL_BEAR: String = "res://assets/models/animals/bear.glb"
+const YAW_90: Basis = Basis(Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0), Vector3(1.0, 0.0, 0.0))
+const CRATE_COLORS: Dictionary = {"clay": Color(0.55, 0.38, 0.22), "tan": Color(0.38, 0.25, 0.14)}
+const CRATE_MILITARY_COLORS: Dictionary = {"clay": Color(0.33, 0.4, 0.27), "tan": Color(0.22, 0.27, 0.18)}
+const BARREL_COLORS: Dictionary = {"red": Color(0.27, 0.42, 0.5), "steel": Color(0.2, 0.22, 0.24)}
+const DEER_COLORS: Dictionary = {"deer_skin": Color(0.55, 0.38, 0.24), "deer_horn": Color(0.85, 0.8, 0.68), "Deer_hoaves": Color(0.16, 0.12, 0.1)}
+const WOLF_COLORS: Dictionary = {"Wolf": Color(0.45, 0.45, 0.47)}
+const BEAR_COLORS: Dictionary = {"Material": Color(0.3, 0.21, 0.15)}
+
+
+## Животное: модель с сохранёнными пропорциями, длина тела length (м) вдоль +Z (голова вперёд), лапы в нуле.
+static func _animal(path: String, length: float, palette: Dictionary, rot: Basis) -> ArrayMesh:
 	var b: Builder = Builder.new()
-	if not add_model(b, path, size, palette):
+	if not add_model(b, path, Vector3(0.0, 0.0, length), palette, rot):
+		return null
+	return b.commit()
+
+
+## Модель из файла, вписанная в габарит size (основание в нуле); null, если файла нет (тогда процедурная замена).
+## extra: "berries" — ягоды на кусте, "crystals" — кристаллы руды, "" — без деталей. rot — поворот модели до вписывания.
+static func _model(path: String, size: Vector3, palette: Dictionary, extra: String, rot: Basis = Basis.IDENTITY) -> ArrayMesh:
+	var b: Builder = Builder.new()
+	if not add_model(b, path, size, palette, rot):
 		return null
 	match extra:
 		"berries":
@@ -134,7 +173,9 @@ static func _model(path: String, size: Vector3, palette: Dictionary, extra: Stri
 
 
 ## Добавляет все поверхности модели (glb) в Builder: цвет из палитры по имени материала, масштаб под size.
-static func add_model(b: Builder, path: String, size: Vector3, palette: Dictionary) -> bool:
+## Нулевая ось в size — масштаб по ней как у остальных (пропорции сохраняются); rot — поворот до вписывания;
+## place — куда поставить вписанную модель (центр основания в начале координат place).
+static func add_model(b: Builder, path: String, size: Vector3, palette: Dictionary, rot: Basis = Basis.IDENTITY, place: Transform3D = Transform3D.IDENTITY) -> bool:
 	if not ResourceLoader.exists(path):
 		push_warning("WorldMeshes: нет модели %s" % path)
 		return false
@@ -143,7 +184,7 @@ static func add_model(b: Builder, path: String, size: Vector3, palette: Dictiona
 		return false
 	var root: Node = scene.instantiate()
 	var parts: Array = []
-	_collect_meshes(root, Transform3D.IDENTITY, parts)
+	_collect_meshes(root, Transform3D(rot, Vector3.ZERO), parts)
 	root.free()
 	if parts.is_empty():
 		return false
@@ -155,7 +196,12 @@ static func add_model(b: Builder, path: String, size: Vector3, palette: Dictiona
 		hi = hi.max(aabb.end)
 	var ext: Vector3 = (hi - lo).max(Vector3(0.001, 0.001, 0.001))
 	var center: Vector3 = Vector3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
-	var fit: Transform3D = Transform3D(Basis.from_scale(size / ext), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -center)
+	var k: Vector3 = size / ext
+	var uniform: float = maxf(maxf(k.x, k.y), k.z)
+	for i: int in 3:
+		if size[i] <= 0.0:
+			k[i] = uniform
+	var fit: Transform3D = place * Transform3D(Basis.from_scale(k), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -center)
 	for part: Array in parts:
 		var mesh: Mesh = part[0]
 		var xf: Transform3D = fit * (part[1] as Transform3D)

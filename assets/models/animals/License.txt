@@ -1,0 +1,12 @@
+Модели животных «Пустого Берега» — все CC0 1.0 (Creative Commons Zero, общественное достояние):
+http://creativecommons.org/publicdomain/zero/1.0/
+
+deer.glb — «Deer Low Poly (rigged)», автор crownjoshua, https://opengameart.org/content/deer-low-poly-rigged
+           (файл Deer(Updated).zip, Other formats/Deer.obj).
+wolf.glb — Wolf из «Animated Animales Low Poly» (Animal Pack Vol.2 by @Quaternius), автор Quaternius,
+           https://opengameart.org/content/animated-animales-low-poly (OBJ/Wolf.obj).
+bear.glb — «White Bear (Low poly)», автор STKRudy85 (Phelippeau Rudy), https://opengameart.org/content/white-bear-low-poly
+           (Bear.7z, Bear.blend; в архиве License.txt: «CC0 - Public domain»).
+
+Переведены в GLB без анимаций и текстур (Blender 5.0 как модуль bpy: импорт, применение трансформаций,
+экспорт glTF). В игре перекрашены под палитру (scripts/world/world_meshes.gd).

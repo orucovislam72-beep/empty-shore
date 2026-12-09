@@ -8,6 +8,9 @@ extends Node3D
 ##   фундамент — центр верхней грани (масштаб по Y = глубина), перекрытие — центр верхней грани,
 ##   стена/проём — середина нижнего края, вдоль +X; крыша и лестница — центр клетки на уровне пола,
 ##   подъём в сторону −Z (поворот по направлению rot); дверь — нижний край петли, полотно вдоль +X.
+## Брёвна стен и проёмов — модель частокола, доски пола, крыши и двери — модель настила из Kenney Survival Kit
+## (CC0, assets/models/survival, см. CREDITS.md), вписанные в прежние габариты; цвет материала (дерево/камень/металл)
+## умножается на светлые цвета вершин. Нет файла модели — прежняя процедурная деталь. Столкновения не зависят от моделей.
 
 const MATERIAL_COLORS: Array[Color] = [Color(0.66, 0.46, 0.28), Color(0.72, 0.7, 0.66), Color(0.5, 0.58, 0.66)]
 const WORN_TINT: Color = Color(0.5, 0.45, 0.42)
@@ -269,7 +272,73 @@ static func _box(st: SurfaceTool, size: Vector3, center: Vector3, basis: Basis =
 	st.append_from(b, 0, Transform3D(basis, center))
 
 
+const KIT_WALL: String = "res://assets/models/survival/fence-fortified.glb"
+const KIT_PLANKS: String = "res://assets/models/survival/floor.glb"
+## Цвета вершин (умножаются на цвет материала детали): брёвна и доски светлые, каркас темнее.
+const LOG_COLORS: Dictionary = {"clay": Color(1.0, 1.0, 1.0)}
+const FRAME_TINT: Color = Color(0.78, 0.78, 0.78)
+
+
+## Деталь из моделей Survival Kit; null, если моделей нет (тогда процедурная деталь из _make_mesh).
+func _make_kit_mesh(type: String) -> Mesh:
+	if not (ResourceLoader.exists(KIT_WALL) and ResourceLoader.exists(KIT_PLANKS)):
+		return null
+	var s: float = _defs.grid
+	var h: float = _defs.wall_h
+	var t: float = _defs.wall_t
+	var ft: float = _defs.floor_t
+	var b: WorldMeshes.Builder = WorldMeshes.Builder.new()
+	var flat: Basis = Basis.IDENTITY
+	match type:
+		"foundation":
+			# Масштаб по Y — глубина фундамента: тело на 0,9, настил на 0,1 высоты.
+			b.add(WorldMeshes._box(Vector3(s, 0.9, s)), Transform3D(flat, Vector3(0.0, -0.55, 0.0)), FRAME_TINT)
+			WorldMeshes.add_model(b, KIT_PLANKS, Vector3(s, 0.1, s), LOG_COLORS, flat, Transform3D(flat, Vector3(0.0, -0.1, 0.0)))
+		"floor":
+			b.add(WorldMeshes._box(Vector3(s, ft * 0.5, s)), Transform3D(flat, Vector3(0.0, -ft * 0.75, 0.0)), FRAME_TINT)
+			WorldMeshes.add_model(b, KIT_PLANKS, Vector3(s, ft * 0.5, s), LOG_COLORS, flat, Transform3D(flat, Vector3(0.0, -ft * 0.5, 0.0)))
+			for k: int in 3:
+				b.add(WorldMeshes._box(Vector3(s - 0.1, 0.14, 0.14)), Transform3D(flat, Vector3(0.0, -ft - 0.07, -s * 0.33 + s * 0.33 * float(k))), FRAME_TINT)
+		"wall":
+			# Частокол с просветами — за ним сплошная доска, чтобы стена не просвечивала (она и по столкновению сплошная).
+			b.add(WorldMeshes._box(Vector3(s - 0.04, h * 0.94, t * 0.45)), Transform3D(flat, Vector3(0.0, h * 0.47, 0.0)), FRAME_TINT)
+			WorldMeshes.add_model(b, KIT_WALL, Vector3(s, h, t), LOG_COLORS)
+		"doorway":
+			var side_w: float = (s - _defs.doorway_w) * 0.5
+			for sx: float in [-1.0, 1.0]:
+				b.add(WorldMeshes._box(Vector3(side_w - 0.04, h * 0.94, t * 0.45)), Transform3D(flat, Vector3(sx * (s * 0.5 - side_w * 0.5), h * 0.47, 0.0)), FRAME_TINT)
+				WorldMeshes.add_model(b, KIT_WALL, Vector3(side_w, h, t), LOG_COLORS, flat, Transform3D(flat, Vector3(sx * (s * 0.5 - side_w * 0.5), 0.0, 0.0)))
+			var lintel_h: float = h - _defs.doorway_h
+			# Перемычка — тот же частокол, положенный набок, с доской за ним.
+			b.add(WorldMeshes._box(Vector3(_defs.doorway_w, lintel_h, t * 0.45)), Transform3D(flat, Vector3(0.0, _defs.doorway_h + lintel_h * 0.5, 0.0)), FRAME_TINT)
+			WorldMeshes.add_model(b, KIT_WALL, Vector3(_defs.doorway_w, lintel_h, t), LOG_COLORS, Basis(Vector3.BACK, PI * 0.5), Transform3D(flat, Vector3(0.0, _defs.doorway_h, 0.0)))
+			for x2: float in [-_defs.doorway_w * 0.5 - 0.06, _defs.doorway_w * 0.5 + 0.06]:
+				b.add(WorldMeshes._box(Vector3(0.12, _defs.doorway_h, t + 0.06)), Transform3D(flat, Vector3(x2, _defs.doorway_h * 0.5, 0.0)), FRAME_TINT)
+		"roof":
+			var ang: float = atan2(_defs.roof_rise, s)
+			var len: float = sqrt(s * s + _defs.roof_rise * _defs.roof_rise)
+			var slope: Basis = Basis(Vector3.RIGHT, ang)
+			var center: Vector3 = Vector3(0.0, _defs.roof_rise * 0.5, 0.0)
+			WorldMeshes.add_model(b, KIT_PLANKS, Vector3(s + 0.2, ft, len + 0.1), LOG_COLORS, flat, Transform3D(slope, center) * Transform3D(flat, Vector3(0.0, -ft * 0.5, 0.0)))
+			b.add(WorldMeshes._box(Vector3(s + 0.2, 0.18, 0.18)), Transform3D(flat, Vector3(0.0, _defs.roof_rise + 0.05, -s * 0.5)), FRAME_TINT)
+		"door":
+			var w: float = _defs.doorway_w - 0.04
+			var dh: float = _defs.doorway_h - 0.02
+			# Настил, поставленный стоймя: доски вертикально; за ними сплошное полотно без просветов.
+			b.add(WorldMeshes._box(Vector3(w - 0.04, dh - 0.04, 0.04)), Transform3D(flat, Vector3(w * 0.5 + 0.02, dh * 0.5, 0.0)), FRAME_TINT)
+			WorldMeshes.add_model(b, KIT_PLANKS, Vector3(w, dh, 0.08), LOG_COLORS, Basis(Vector3.RIGHT, PI * 0.5), Transform3D(flat, Vector3(w * 0.5 + 0.02, 0.0, 0.0)))
+			for y: float in [0.35, dh - 0.35]:
+				b.add(WorldMeshes._box(Vector3(w - 0.1, 0.12, 0.12)), Transform3D(flat, Vector3(w * 0.5 + 0.02, y, 0.0)), FRAME_TINT)
+			b.add(WorldMeshes._box(Vector3(0.06, 0.06, 0.2)), Transform3D(flat, Vector3(w - 0.12, 1.0, 0.0)), FRAME_TINT)
+		_:
+			return null
+	return b.commit()
+
+
 func _make_mesh(type: String) -> Mesh:
+	var kit: Mesh = _make_kit_mesh(type)
+	if kit != null:
+		return kit
 	var s: float = _defs.grid
 	var h: float = _defs.wall_h
 	var t: float = _defs.wall_t

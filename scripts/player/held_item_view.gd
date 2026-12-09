@@ -1,6 +1,7 @@
 class_name HeldItemView
 extends Node3D
-## Предмет в руке (вид от первого лица): простая процедурная модель инструмента и взмах.
+## Предмет в руке (вид от первого лица): модель инструмента и взмах. Топоры и кирки — модели Kenney Survival Kit
+## (CC0, assets/models/survival, см. CREDITS.md), копьё, лук и самопал — процедурные модели из примитивов.
 ## Вешается на камеру. Анимация — изменение поворота в _process, без выделения памяти.
 
 const REST_POS: Vector3 = Vector3(0.34, -0.42, -0.75)
@@ -47,7 +48,7 @@ func show_item(item_id: String) -> void:
 				"crude_gun":
 					_meshes[key] = _make_gun()
 				_:
-					_meshes[key] = _make_tool(key.ends_with("pickaxe"), key.begins_with("metal"))
+					_meshes[key] = make_tool_mesh(key)
 		_mi.mesh = _meshes[key]
 
 
@@ -72,6 +73,31 @@ static func _mat(c: Color, rough: float = 1.0) -> StandardMaterial3D:
 	m.albedo_color = c
 	m.roughness = rough
 	return m
+
+
+const TOOL_MODELS: Dictionary = {
+	"stone_axe": "res://assets/models/survival/tool-axe.glb",
+	"metal_axe": "res://assets/models/survival/tool-axe-upgraded.glb",
+	"stone_pickaxe": "res://assets/models/survival/tool-pickaxe.glb",
+	"metal_pickaxe": "res://assets/models/survival/tool-pickaxe-upgraded.glb",
+}
+## Длина инструмента от низа рукояти до верха головки (м, до MODEL_SCALE) и где низ рукояти.
+const TOOL_LENGTH: float = 0.62
+const TOOL_BASE: Vector3 = Vector3(0.0, -0.18, 0.0)
+const TOOL_WOOD: Color = Color(0.45, 0.3, 0.18)
+const STONE_COLORS: Dictionary = {"clay": TOOL_WOOD, "grey": Color(0.3, 0.24, 0.17), "steel": Color(0.6, 0.6, 0.62)}
+const METAL_COLORS: Dictionary = {"clay": TOOL_WOOD, "grey": Color(0.25, 0.26, 0.28), "steel": Color(0.78, 0.8, 0.83)}
+
+
+## Топор или кирка: модель из Survival Kit, если файл на месте, иначе процедурная.
+static func make_tool_mesh(item_id: String) -> ArrayMesh:
+	var path: String = TOOL_MODELS.get(item_id, "")
+	var metal: bool = item_id.begins_with("metal")
+	if not path.is_empty():
+		var b: WorldMeshes.Builder = WorldMeshes.Builder.new()
+		if WorldMeshes.add_model(b, path, Vector3(0.0, TOOL_LENGTH, 0.0), METAL_COLORS if metal else STONE_COLORS, Basis.IDENTITY, Transform3D(Basis.IDENTITY, TOOL_BASE)):
+			return b.commit()
+	return _make_tool(item_id.ends_with("pickaxe"), metal)
 
 
 static func _make_tool(pick: bool, metal: bool) -> ArrayMesh:
