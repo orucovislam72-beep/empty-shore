@@ -190,7 +190,8 @@ func _compute_points() -> void:
 	var c: Vector3 = _find_coast(ang, _landing_h)
 	var dir: Vector2 = Vector2(c.x, c.z).normalized()
 	var p: Vector2 = Vector2(c.x, c.z) - dir * inland
-	landing = Vector3(p.x, maxf(base_height(p.x, p.y), water_level + _landing_h), p.y)
+	# Площадка выравнивается ровно на height_m над водой (не выше: высадка должна остаться в биоме побережья).
+	landing = Vector3(p.x, water_level + _landing_h, p.y)
 	_flat_r = save_flat
 	coast_points = PackedVector3Array()
 	coast_points.append(landing)
@@ -199,10 +200,13 @@ func _compute_points() -> void:
 		var a: float = TAU * float(i) / float(count) + 0.1
 		var q: Vector3 = _find_coast(a, 1.0)
 		var qd: Vector2 = Vector2(q.x, q.z).normalized()
-		var q2: Vector2 = Vector2(q.x, q.z) - qd * 3.0
-		var y: float = height_at(q2.x, q2.y)
-		if y > water_level + 0.5 and y < water_level + 6.0:
-			coast_points.append(Vector3(q2.x, y, q2.y))
+		# Сначала 3 м вглубь от кромки, затем сама кромка: точка должна быть над водой и в биоме побережья.
+		for back: float in [3.0, 0.0]:
+			var q2: Vector2 = Vector2(q.x, q.z) - qd * back
+			var y: float = height_at(q2.x, q2.y)
+			if y > water_level + 0.5 and y <= water_level + _coast_max_h:
+				coast_points.append(Vector3(q2.x, y, q2.y))
+				break
 
 
 ## Нормаль рельефа (по разностям высот с шагом step).
