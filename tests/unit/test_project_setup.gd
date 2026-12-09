@@ -141,6 +141,9 @@ func test_android_export_presets() -> void:
 		assert_true(String(cfg.get_value(section, "exclude_filter")).contains("addons/gut/*"), "GUT не попадает в сборку")
 		var opts: String = section + ".options"
 		assert_eq(cfg.get_value(opts, "package/unique_name"), "com.emptyshore.game")
+		assert_eq(cfg.get_value(opts, "package/name"), ProjectSettings.get_setting("application/config/name"))
+		assert_gt(int(cfg.get_value(opts, "version/code")), 0, "versionCode положительный")
+		assert_eq(cfg.get_value(opts, "version/name"), ProjectSettings.get_setting("application/config/version"), "versionName совпадает с игрой")
 		assert_true(cfg.get_value(opts, "architectures/arm64-v8a"))
 		assert_false(cfg.get_value(opts, "architectures/armeabi-v7a"))
 		assert_eq(cfg.get_value(opts, "keystore/release_password"), "", "пароли не хранятся в репозитории")

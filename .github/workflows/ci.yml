@@ -70,6 +70,16 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Проверить комплект секретов подписи
+        shell: bash
+        run: |
+          if [[ -z "${KEYSTORE_B64}" && -z "${KEYSTORE_ALIAS}" && -z "${KEYSTORE_PASSWORD}" ]]; then
+            echo "Release APK/AAB: НЕ СОБРАНЫ — секреты подписи отсутствуют." >> "${GITHUB_STEP_SUMMARY}"
+          elif [[ -z "${KEYSTORE_B64}" || -z "${KEYSTORE_ALIAS}" || -z "${KEYSTORE_PASSWORD}" ]]; then
+            echo "::error::Нужны все три секрета: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_ALIAS, ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+
       # Android SDK предустановлен в образе ubuntu-24.04 (ANDROID_HOME); докачиваем нужные пакеты.
       - name: Пакеты Android SDK (версии из platform/android/java/app/config.gradle Godot 4.7.2)
         run: |
@@ -123,7 +133,8 @@ jobs:
       - name: Release-ключ из секретов
         if: env.KEYSTORE_B64 != ''
         run: |
-          echo "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+          umask 077
+          printf '%s' "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
           {
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${RUNNER_TEMP}/release.keystore"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=${KEYSTORE_ALIAS}"
@@ -135,6 +146,23 @@ jobs:
         run: |
           GODOT=~/godot/godot tools/export_android.sh apk release
           GODOT=~/godot/godot tools/export_android.sh aab release
+
+      - name: Проверить подпись и состав release AAB
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          aab=build/android/empty-shore-release.aab
+          test -s "${aab}"
+          jarsigner -verify "${aab}" > "${RUNNER_TEMP}/aab-signature.txt" 2>&1
+          grep -q 'jar verified\.' "${RUNNER_TEMP}/aab-signature.txt"
+          unzip -Z1 "${aab}" > "${RUNNER_TEMP}/aab-files.txt"
+          grep -qx 'base/manifest/AndroidManifest.xml' "${RUNNER_TEMP}/aab-files.txt"
+          grep -q '^base/lib/arm64-v8a/.*\.so$' "${RUNNER_TEMP}/aab-files.txt"
+          {
+            echo "Release AAB: экспорт завершён, JAR-подпись проверена jarsigner; присутствуют manifest и arm64-v8a."
+            echo "Размер AAB (байты): $(stat -c %s "${aab}"). Это не размер скачивания Google Play."
+            echo "Загрузка в Play Console и проверка на телефоне: НЕ ПРОВЕРЕНО."
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Удалить ключи
         if: always()
