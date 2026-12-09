@@ -117,7 +117,7 @@ func test_app_icons_are_png_and_exist() -> void:
 
 
 func test_autoloads_present() -> void:
-	for n: String in ["Events", "Settings", "SaveGame"]:
+	for n: String in ["Events", "Settings", "SaveGame", "Net"]:
 		assert_not_null(get_tree().root.get_node_or_null(n), n)
 
 

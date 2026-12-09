@@ -35,6 +35,8 @@ const LIGHT_INTERVAL: float = 0.1
 @onready var _keypad: KeypadScreen = $KeypadScreen
 
 var session: SurvivalSession
+## Сетевая игра (этап 4): не null, если Net подключён к серверу.
+var _net: NetGameLink
 
 var _auto_quality: AutoQualityMonitor = AutoQualityMonitor.new()
 var _light: DayNightCycle.Sample = DayNightCycle.Sample.new()
@@ -90,7 +92,15 @@ func _ready() -> void:
 func _on_terrain_built() -> void:
 	session = SurvivalSession.create(_world.gen, _world.resource_field, _world.water_level, _world.containers)
 	var loaded: bool = false
-	if SaveGame.continue_requested and SaveGame.has_slot(SaveGame.MAIN_SLOT):
+	if Net.is_online():
+		# Мир и вещи хранит сервер: локальное сохранение не читаем и не пишем.
+		SaveGame.continue_requested = false
+		_net = NetGameLink.new()
+		_net.name = "NetGameLink"
+		add_child(_net)
+		_net.bind(session, _player, self, _hud)
+		session.player_position = _net.spawn_position()
+	elif SaveGame.continue_requested and SaveGame.has_slot(SaveGame.MAIN_SLOT):
 		var data: Dictionary = SaveGame.load_slot(SaveGame.MAIN_SLOT)
 		if data.is_empty():
 			Events.toast_requested.emit(tr("TOAST_LOAD_FAILED"))
@@ -215,6 +225,8 @@ func _process(delta: float) -> void:
 	_world.set_playing(_player.is_active())
 	var yaw: float = _player.rotation.y
 	session.set_player_pose(feet, yaw, _player.get_pitch())
+	if _net != null:
+		_net.update(delta)
 
 	session.set_look_ray(_camera.global_position, -_camera.global_basis.z)
 	var playing: bool = _player.is_active() and not _any_screen_open()
@@ -234,6 +246,8 @@ func _process(delta: float) -> void:
 			_hud.add_feed(tr("HUD_RELOADING"))
 		if playing and Input.is_action_pressed("attack") and session.can_swing():
 			var r: SurvivalSession.Primary = session.primary(_camera.global_position, -_camera.global_basis.z, feet, yaw)
+			if _net != null:
+				Net.send_action(NetProtocol.Act.PRIMARY)
 			if r == SurvivalSession.Primary.SWING:
 				_held.swing(session.items.swing_time(session.active_item()))
 
@@ -254,7 +268,7 @@ func _process(delta: float) -> void:
 		_light_t = LIGHT_INTERVAL
 		_apply_lighting()
 	_autosave_t += delta
-	if _autosave_t >= session.autosave_interval() and _player.is_active():
+	if _autosave_t >= session.autosave_interval() and _player.is_active() and _net == null:
 		_autosave_t = 0.0
 		SaveGame.save_slot_async(SaveGame.MAIN_SLOT, session.to_dict())
 
@@ -451,6 +465,8 @@ func _on_screen_closed() -> void:
 # --- Взаимодействие ---------------------------------------------------------
 
 func _do_interact() -> void:
+	if _net != null:
+		Net.send_action(NetProtocol.Act.INTERACT)
 	var r: SurvivalSession.Interact = session.interact(_player.global_position, _player.rotation.y)
 	var target: int = session.interact_target()
 	match r:
@@ -590,6 +606,16 @@ func _cost_text(cost: Dictionary) -> String:
 
 func _build_place() -> void:
 	session.build_suggest(_build_type, _build_mat, _build_rot, _placement)
+	if _net != null:
+		# Сетевая игра: ставит сервер (тот же ключ сетки, его проверки); деталь придёт сообщением PIECES.
+		var check: SurvivalSession.Build = session.build_check(_placement)
+		if check == SurvivalSession.Build.OK:
+			Net.send_action(NetProtocol.Act.BUILD_PLACE, 0, "", {"type": session.building.defs.piece_order.find(_placement.type),
+				"mat": _placement.material, "key": _placement.key, "rot": _placement.rot})
+		else:
+			_build_result_toast(check)
+		_target_t = 0.0
+		return
 	var r: SurvivalSession.Build = session.build_place(_placement)
 	if r == SurvivalSession.Build.OK:
 		_hud.add_feed(tr("FEED_PLACED") % tr(session.building.defs.name_key(_build_type)))
@@ -710,7 +736,7 @@ func _save_now() -> void:
 
 ## Синхронное сохранение (пауза, выход, сворачивание). Возвращает false при ошибке записи.
 func _autosave_sync() -> bool:
-	if session == null:
+	if session == null or _net != null:
 		return true
 	_autosave_t = 0.0
 	return SaveGame.save_slot(SaveGame.MAIN_SLOT, session.to_dict())
@@ -718,6 +744,8 @@ func _autosave_sync() -> bool:
 
 func _quit_to_menu() -> void:
 	_autosave_sync()
+	if _net != null:
+		Net.leave()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file(MENU_SCENE)
@@ -775,6 +803,8 @@ func _has_own_bag() -> bool:
 
 
 func _on_respawn_requested(point: int) -> void:
+	if _net != null:
+		Net.send_action(NetProtocol.Act.RESPAWN, point)
 	session.respawn(point)
 
 

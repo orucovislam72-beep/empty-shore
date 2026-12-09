@@ -7,9 +7,16 @@ const GAME_SCENE: String = "res://scenes/main/game.tscn"
 var _menu_box: VBoxContainer
 var _confirm_box: VBoxContainer
 var _settings: SettingsMenu
+var _net_box: VBoxContainer
+var _net_address: LineEdit
+var _net_status: Label
 
 
 func _ready() -> void:
+	if ServerHost.is_server_launch():
+		# Выделенный сервер (экспорт «Linux Server» или аргумент --server): без меню, сразу сервер.
+		get_tree().change_scene_to_file.call_deferred(ServerHost.SCENE)
+		return
 	print("[boot] main menu ready: %d ms since engine start" % Time.get_ticks_msec())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg: ColorRect = ColorRect.new()
@@ -47,6 +54,7 @@ func _ready() -> void:
 	else:
 		first = _menu_button("MENU_NEW_GAME")
 		first.pressed.connect(_start_new_game)
+	_menu_button("MENU_MULTIPLAYER").pressed.connect(_open_net)
 	_menu_button("MENU_SETTINGS").pressed.connect(_open_settings)
 	if OS.get_name() != "iOS":
 		_menu_button("MENU_QUIT").pressed.connect(func() -> void: get_tree().quit())
@@ -81,6 +89,8 @@ func _ready() -> void:
 	version.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	version.position = Vector2(24.0, -48.0)
 	add_child(version)
+
+	_build_net_box(center)
 
 	_settings = SettingsMenu.new()
 	_settings.visible = false
@@ -129,9 +139,77 @@ func _close_settings() -> void:
 	_menu_box.visible = true
 
 
+# --- Сетевая игра (этап 4) ------------------------------------------------------
+
+func _build_net_box(center: CenterContainer) -> void:
+	_net_box = VBoxContainer.new()
+	_net_box.add_theme_constant_override(&"separation", 18)
+	_net_box.visible = false
+	center.add_child(_net_box)
+	var l: Label = Label.new()
+	l.text = "MENU_SERVER_ADDRESS"
+	_net_box.add_child(l)
+	_net_address = LineEdit.new()
+	_net_address.text = "127.0.0.1"
+	_net_address.custom_minimum_size = Vector2(420.0, 72.0)
+	_net_box.add_child(_net_address)
+	var go: Button = Button.new()
+	go.text = "MENU_CONNECT"
+	go.custom_minimum_size = Vector2(420.0, 80.0)
+	go.pressed.connect(_on_connect)
+	_net_box.add_child(go)
+	_net_status = Label.new()
+	_net_status.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_net_status.custom_minimum_size = Vector2(420.0, 0.0)
+	_net_box.add_child(_net_status)
+	var back: Button = Button.new()
+	back.text = "UI_BACK"
+	back.custom_minimum_size = Vector2(420.0, 80.0)
+	back.pressed.connect(_close_net)
+	_net_box.add_child(back)
+	Net.state_changed.connect(_on_net_state)
+
+
+func _open_net() -> void:
+	_menu_box.visible = false
+	_net_box.visible = true
+	_net_status.text = ""
+
+
+func _close_net() -> void:
+	if Net.state != Net.State.ONLINE:
+		Net.leave()
+	_net_box.visible = false
+	_menu_box.visible = true
+
+
+func _on_connect() -> void:
+	Settings.haptic(20)
+	_net_status.text = tr("NET_CONNECTING")
+	if Net.join(_net_address.text) != OK:
+		_net_status.text = tr("NET_FAILED")
+
+
+func _on_net_state(state: int) -> void:
+	if not is_inside_tree() or _net_status == null:
+		return
+	match state:
+		Net.State.ONLINE:
+			SaveGame.continue_requested = false
+			get_tree().change_scene_to_file(GAME_SCENE)
+		Net.State.FAILED:
+			_net_status.text = tr("NET_REJECT_VERSION") if Net.last_reject == NetProtocol.Reject.VERSION else tr("NET_FAILED")
+			Net.leave()
+		Net.State.RECONNECTING:
+			_net_status.text = tr("NET_RECONNECTING")
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _settings != null and _settings.visible:
+		if _net_box != null and _net_box.visible:
+			_close_net()
+		elif _settings != null and _settings.visible:
 			_settings.close()
 		elif _confirm_box != null and _confirm_box.visible:
 			_cancel_new_game()

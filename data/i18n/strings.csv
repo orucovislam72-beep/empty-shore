@@ -1,6 +1,6 @@
 keys,ru
 GAME_TITLE,Пустой Берег
-MENU_SUBTITLE,Этап 3 — мир и бой
+MENU_SUBTITLE,Этап 4 — сервер
 MENU_SETTINGS,Настройки
 MENU_QUIT,Выход
 MENU_VERSION,Версия %s
@@ -288,3 +288,13 @@ BIOME_FOREST,лес
 BIOME_MOUNTAIN,горы
 DEBUG_WORLD,чанки %d (+%d в очереди) | подгрузка %.2f мс (макс. %.2f) | %s
 UI_WORLD_LOADING,Загрузка мира…
+MENU_MULTIPLAYER,Сетевая игра
+MENU_SERVER_ADDRESS,Адрес сервера
+MENU_CONNECT,Подключиться
+NET_CONNECTING,Подключение…
+NET_ONLINE,В сети
+NET_PING,Пинг: %d мс
+NET_LAGGING,Связь теряется…
+NET_RECONNECTING,Переподключение…
+NET_FAILED,Нет связи с сервером
+NET_REJECT_VERSION,Версия игры не совпадает с версией сервера
