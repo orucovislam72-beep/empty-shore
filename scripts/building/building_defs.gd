@@ -36,6 +36,7 @@ var material_order: PackedStringArray = PackedStringArray(["wood", "stone", "met
 var piece_order: PackedStringArray = PackedStringArray()
 var _pieces: Dictionary = {}
 var _materials: Dictionary = {}
+var _damage_rules: Dictionary = {}
 
 
 static func load_default() -> BuildingDefs:
@@ -68,6 +69,7 @@ func configure(cfg: Dictionary) -> void:
 	level_steps = maxi(int(round(wall_h / step)), 1)
 	_pieces = cfg.get("pieces", {})
 	_materials = cfg.get("materials", {})
+	_damage_rules = cfg.get("damage_rules", {})
 	var mo: Variant = cfg.get("material_order", [])
 	if typeof(mo) == TYPE_ARRAY and not (mo as Array).is_empty():
 		material_order = PackedStringArray(mo)
@@ -158,3 +160,14 @@ func upkeep_fraction(mat: int) -> float:
 
 func height_of(hy: int) -> float:
 	return float(hy) * step
+
+
+## Этап 5: множитель урона по детали материала mat видом урона kind (melee | projectile | explosive).
+## Нет правила — 0 (материал этим не пробить).
+func damage_mult(mat: int, kind: String) -> float:
+	if mat < 0 or mat >= material_order.size():
+		return 0.0
+	var r: Variant = _damage_rules.get(material_order[mat], {})
+	if typeof(r) != TYPE_DICTIONARY:
+		return 0.0
+	return maxf(JsonData.get_float(r, kind, 0.0), 0.0)

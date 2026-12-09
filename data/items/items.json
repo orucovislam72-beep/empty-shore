@@ -1,5 +1,5 @@
 {
-	"_comment": "Предметы (этапы 1–2). name/desc — ключи перевода (data/i18n/strings.csv). kind: resource | tool | food | deployable. stack — размер стопки. tool.gather — множитель отдачи по типу добываемого предмета (0 = этим не добыть). tool.durability — число ударов до поломки. С этапа 3: tool.damage — урон инструментом по животным; kind weapon — оружие: weapon.type melee (ближний бой: damage, range_m) | bow (лук: ammo, speed_mps, gravity, spread_deg/aim_spread_deg) | gun (огнестрел: то же + mag — магазин, reload_s); durability — ударов/выстрелов до поломки; kind ammo — боеприпас (ammo.damage — урон снаряда, break_chance — доля стрел, ломающихся при попадании).",
+	"_comment": "Предметы (этапы 1–2). name/desc — ключи перевода (data/i18n/strings.csv). kind: resource | tool | food | deployable. stack — размер стопки. tool.gather — множитель отдачи по типу добываемого предмета (0 = этим не добыть). tool.durability — число ударов до поломки. С этапа 3: tool.damage — урон инструментом по животным; С этапа 5: kind explosive — взрывчатка (explosive.damage — урон по деталям в радиусе radius_m, fuse_s — задержка, reach_m — с какого расстояния ставится на деталь); kind blueprint — чертёж (blueprint — id рецепта, который он открывает навсегда; сам чертёж расходуется). kind weapon — оружие: weapon.type melee (ближний бой: damage, range_m) | bow (лук: ammo, speed_mps, gravity, spread_deg/aim_spread_deg) | gun (огнестрел: то же + mag — магазин, reload_s); durability — ударов/выстрелов до поломки; kind ammo — боеприпас (ammo.damage — урон снаряда, break_chance — доля стрел, ломающихся при попадании).",
 	"hand": {
 		"_comment": "Голые руки: используются, если активный слот пуст или в нём не инструмент.",
 		"swing_time": 0.8,
@@ -41,6 +41,9 @@
 			"food": {"hunger": 28.0, "thirst": -2.0, "health": 6.0}},
 		"hide": {"name": "ITEM_HIDE", "desc": "ITEM_HIDE_DESC", "kind": "resource", "stack": 200, "icon": "res://assets/icons/items/hide.svg"},
 		"sleeping_bag": {"name": "ITEM_SLEEPING_BAG", "desc": "ITEM_SLEEPING_BAG_DESC", "kind": "deployable", "stack": 1, "icon": "res://assets/icons/items/sleeping_bag.svg", "deploy": "sleeping_bag"},
-		"bed": {"name": "ITEM_BED", "desc": "ITEM_BED_DESC", "kind": "deployable", "stack": 1, "icon": "res://assets/icons/items/bed.svg", "deploy": "bed"}
+		"bed": {"name": "ITEM_BED", "desc": "ITEM_BED_DESC", "kind": "deployable", "stack": 1, "icon": "res://assets/icons/items/bed.svg", "deploy": "bed"},
+		"gunpowder": {"name": "ITEM_GUNPOWDER", "desc": "ITEM_GUNPOWDER_DESC", "kind": "resource", "stack": 500, "icon": "res://assets/icons/items/gunpowder.svg"},
+		"explosive_charge": {"name": "ITEM_EXPLOSIVE_CHARGE", "desc": "ITEM_EXPLOSIVE_CHARGE_DESC", "kind": "explosive", "stack": 10, "icon": "res://assets/icons/items/explosive_charge.svg", "explosive": {"damage": 300.0, "radius_m": 2.0, "fuse_s": 5.0, "reach_m": 4.5}},
+		"bp_explosive_charge": {"name": "ITEM_BP_EXPLOSIVE_CHARGE", "desc": "ITEM_BP_EXPLOSIVE_CHARGE_DESC", "kind": "blueprint", "stack": 1, "icon": "res://assets/icons/items/blueprint.svg", "blueprint": "explosive_charge"}
 	}
 }

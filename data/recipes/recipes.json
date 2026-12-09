@@ -1,5 +1,5 @@
 {
-	"_comment": "Рецепты. station: \"\" — в руках, иначе тип станции рядом (campfire, workbench_1; workbench_2/3 — на следующих этапах). time — секунды. Порядок в списке = порядок в меню. Этап 3: патроны самопала пока без пороха (упрощение до этапа 5).",
+	"_comment": "Рецепты. station: \"\" — в руках, иначе тип станции рядом (campfire, workbench_1; workbench_2/3 — на следующих этапах). time — секунды. Порядок в списке = порядок в меню. Этап 5: blueprint: true — рецепт доступен только после изучения чертежа (предмет kind blueprint); патроны и взрывчатка — из пороха.",
 	"max_queue": 8,
 	"recipes": [
 		{"id": "stone_axe", "result": "stone_axe", "count": 1, "time": 4.0, "station": "", "ingredients": {"wood": 30, "stone": 15}},
@@ -19,6 +19,8 @@
 		{"id": "sleeping_bag", "result": "sleeping_bag", "count": 1, "time": 5.0, "station": "", "ingredients": {"hide": 8, "wood": 20}},
 		{"id": "bed", "result": "bed", "count": 1, "time": 10.0, "station": "workbench_1", "ingredients": {"hide": 20, "wood": 120, "metal": 10}},
 		{"id": "crude_gun", "result": "crude_gun", "count": 1, "time": 12.0, "station": "workbench_1", "ingredients": {"metal": 60, "wood": 40}},
-		{"id": "gun_ammo", "result": "gun_ammo", "count": 2, "time": 4.0, "station": "workbench_1", "ingredients": {"metal": 4, "stone": 6}}
+		{"id": "gun_ammo", "result": "gun_ammo", "count": 2, "time": 4.0, "station": "workbench_1", "ingredients": {"metal": 2, "gunpowder": 4}},
+		{"id": "gunpowder", "result": "gunpowder", "count": 2, "time": 2.0, "station": "campfire", "ingredients": {"metal_ore": 1, "wood": 3}},
+		{"id": "explosive_charge", "result": "explosive_charge", "count": 1, "time": 10.0, "station": "workbench_1", "blueprint": true, "ingredients": {"gunpowder": 20, "metal": 10, "hide": 2}}
 	]
 }

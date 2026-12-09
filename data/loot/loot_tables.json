@@ -19,9 +19,13 @@
 			{"item": "wood", "weight": 6, "count": [30, 80]},
 			{"item": "cooked_meat", "weight": 3, "count": [1, 3]},
 			{"item": "arrow", "weight": 4, "count": [3, 8]},
-			{"item": "gun_ammo", "weight": 1, "count": [1, 3]}
+			{"item": "gun_ammo", "weight": 1, "count": [1, 3]},
+			{"item": "gunpowder", "weight": 2, "count": [4, 10]},
+			{"item": "bp_explosive_charge", "weight": 1, "count": [1, 1]}
 		]},
 		"crate_military": {"rolls": [2, 3], "entries": [
+			{"item": "bp_explosive_charge", "weight": 3, "count": [1, 1]},
+			{"item": "gunpowder", "weight": 4, "count": [10, 25]},
 			{"item": "gun_ammo", "weight": 8, "count": [3, 8]},
 			{"item": "metal", "weight": 6, "count": [15, 40]},
 			{"item": "arrow", "weight": 5, "count": [8, 20]},

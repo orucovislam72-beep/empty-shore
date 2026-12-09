@@ -1,6 +1,6 @@
 keys,ru
 GAME_TITLE,Пустой Берег
-MENU_SUBTITLE,Этап 4 — сервер
+MENU_SUBTITLE,Этап 5 — рейды
 MENU_SETTINGS,Настройки
 MENU_QUIT,Выход
 MENU_VERSION,Версия %s
@@ -298,3 +298,16 @@ NET_LAGGING,Связь теряется…
 NET_RECONNECTING,Переподключение…
 NET_FAILED,Нет связи с сервером
 NET_REJECT_VERSION,Версия игры не совпадает с версией сервера
+ITEM_GUNPOWDER,Порох
+ITEM_GUNPOWDER_DESC,Из руды и дерева на костре. Нужен для патронов и взрывчатки.
+ITEM_EXPLOSIVE_CHARGE,Подрывной заряд
+ITEM_EXPLOSIVE_CHARGE_DESC,Ставится на постройку и через 5 секунд взрывается. Пробивает камень и металл.
+ITEM_BP_EXPLOSIVE_CHARGE,Чертёж: подрывной заряд
+ITEM_BP_EXPLOSIVE_CHARGE_DESC,Изучите чертёж (основная кнопка) — рецепт заряда откроется навсегда.
+HUD_LEARN,Изучить
+HUD_PLANT,Заложить
+CRAFT_NEEDS_BLUEPRINT,Нужен чертёж
+NOTICE_BLUEPRINT_LEARNED,Изучен чертёж: %s
+NOTICE_BLUEPRINT_KNOWN,Чертёж уже изучен: %s
+NOTICE_CHARGE_PLANTED,Заряд заложен: %s
+NOTICE_CHARGE_NO_TARGET,Наведите на постройку: %s

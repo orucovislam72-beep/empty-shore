@@ -273,6 +273,8 @@ func _refresh_craft() -> void:
 		if not st.is_empty():
 			text += "\n" + tr("CRAFT_NEEDS_STATION") % tr("STATION_%s" % st.to_upper())
 		var check: Crafting.Check = cr.check(rid, inv, stations)
+		if check == Crafting.Check.NEED_BLUEPRINT:
+			text += "\n" + tr("CRAFT_NEEDS_BLUEPRINT")
 		var need: Label = r["need"]
 		if need.text != text:
 			need.text = text
