@@ -24,6 +24,8 @@ signal player_hurt(amount: float, cause: String)
 signal hit_confirmed(what: int)
 ## Выстрел из оружия weapon_id (для отдачи и звука).
 signal fired(weapon_id: String)
+## Намерение игрока, которое сетевой клиент пересылает серверу (этап 4): NetProtocol.Act, число, текст.
+signal intent(act: int, arg: int, text: String)
 ## Перезарядка началась (seconds > 0) или закончилась (0).
 signal reload_changed(seconds: float)
 
@@ -60,6 +62,8 @@ var aiming: bool = false
 var last_bag: int = -1
 ## Идентификатор игрока (офлайн — один локальный игрок; на этапе 4 — у каждого свой).
 var player_id: String = "local"
+## false — животные не симулируются (сетевая игра этапа 4: сервер и клиент).
+var animals_enabled: bool = true
 
 var active_slot: int = 0
 var play_time: float = 0.0
@@ -177,27 +181,55 @@ func autosave_interval() -> float:
 
 
 func tick(delta: float) -> void:
+	tick_world(delta)
+	if animals_enabled:
+		animals.tick(delta, player_position, not stats.is_dead())
+		if world != null:
+			animals.populate(delta, player_position, world.biome_at)
+	tick_player(delta)
+
+
+## Общий для всех игроков мир: время суток, восстановление узлов, объекты, контейнеры, знамёна.
+## На сервере (этап 4) вызывается один раз за тик у общей сессии мира.
+func tick_world(delta: float) -> void:
 	play_time += delta
-	_swing_cd = maxf(_swing_cd - delta, 0.0)
-	_drink_cd = maxf(_drink_cd - delta, 0.0)
 	clock.tick(delta)
 	resources.tick(delta)
 	deployables.tick(delta)
+	containers.tick(delta)
+	var removed: PackedInt32Array = claims.tick(delta)
+	if not removed.is_empty():
+		_settle_deployables()
+
+
+## Своё у игрока: перезарядки, крафт, голод/жажда, снаряды, перезарядка точек возрождения.
+func tick_player(delta: float) -> void:
+	_swing_cd = maxf(_swing_cd - delta, 0.0)
+	_drink_cd = maxf(_drink_cd - delta, 0.0)
 	crafting.tick(delta, inventory)
 	stats.tick(delta)
-	animals.tick(delta, player_position, not stats.is_dead())
-	if world != null:
-		animals.populate(delta, player_position, world.biome_at)
 	projectiles.tick(delta)
-	containers.tick(delta)
 	_tick_reload(delta)
 	for k: Variant in _respawn_cd.keys():
 		_respawn_cd[k] = float(_respawn_cd[k]) - delta
 		if float(_respawn_cd[k]) <= 0.0:
 			_respawn_cd.erase(k)
-	var removed: PackedInt32Array = claims.tick(delta)
-	if not removed.is_empty():
-		_settle_deployables()
+
+
+## Сервер (этап 4): сессия игрока работает в общем мире m — узлы, постройки, знамёна, объекты,
+## контейнеры и время суток общие; инвентарь, здоровье, крафт и снаряды — свои. Животные в сетевой
+## игре этапа 4 не симулируются (docs/NETWORK.md).
+func share_world(m: SurvivalSession) -> void:
+	clock = m.clock
+	resources = m.resources
+	deployables = m.deployables
+	building = m.building
+	claims = m.claims
+	containers = m.containers
+	projectiles.resources = resources
+	projectiles.building = building
+	animals.building = building
+	animals_enabled = false
 
 
 func set_player_pose(pos: Vector3, yaw: float, pitch: float) -> void:
@@ -220,6 +252,7 @@ func select_slot(slot: int) -> void:
 		return
 	active_slot = s
 	active_slot_changed.emit(active_slot)
+	intent.emit(NetProtocol.Act.SELECT_SLOT, s, "")
 
 
 func active_item() -> String:
@@ -524,6 +557,7 @@ func stations_at(pos: Vector3) -> PackedStringArray:
 
 
 func craft(recipe_id: String) -> Crafting.Check:
+	intent.emit(NetProtocol.Act.CRAFT, 0, recipe_id)
 	return crafting.start(recipe_id, inventory, stations_at(player_position))
 
 
@@ -861,19 +895,27 @@ func respawn(point: int = -1) -> void:
 ## Раздел chunks: {"cx,cz": {"r": узлы, "l": точки лута, "c": мешки и туши, "p": детали построек, "d": объекты}}
 ## (формат записи на диск — SaveGame / WorldSaveFile: двоичные записи чанков).
 func to_dict() -> Dictionary:
-	var p: Vector3 = player_position
 	var chunks: Dictionary = {}
 	resources.to_chunks(chunks)
 	containers.to_chunks(chunks)
 	_pieces_to_chunks(chunks)
 	_deployables_to_chunks(chunks)
+	var d: Dictionary = player_to_dict()
+	d["world"] = {"seed": terrain.seed_value, "generator": WorldGen.GENERATOR_VERSION if world != null else 0,
+			"resources_hash": resources.layout_hash, "loot_hash": containers.layout_hash,
+			"hours": snappedf(clock.total_hours(), 0.001), "play_time": snappedf(play_time, 0.1)}
+	d["claims"] = claims.to_dict()
+	d["chunks"] = chunks
+	return d
+
+
+## Только своё у игрока (позиция, взгляд, здоровье, инвентарь, крафт) — сервер хранит это по гостевому id.
+func player_to_dict() -> Dictionary:
+	var p: Vector3 = player_position
 	var cds: Dictionary = {}
 	for k: Variant in _respawn_cd:
 		cds[str(k)] = snappedf(float(_respawn_cd[k]), 0.1)
 	return {
-		"world": {"seed": terrain.seed_value, "generator": WorldGen.GENERATOR_VERSION if world != null else 0,
-			"resources_hash": resources.layout_hash, "loot_hash": containers.layout_hash,
-			"hours": snappedf(clock.total_hours(), 0.001), "play_time": snappedf(play_time, 0.1)},
 		"player": {
 			"pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
 			"yaw": snappedf(player_yaw, 0.001),
@@ -884,8 +926,6 @@ func to_dict() -> Dictionary:
 		},
 		"inventory": inventory.to_dict(),
 		"crafting": crafting.to_dict(),
-		"claims": claims.to_dict(),
-		"chunks": chunks,
 	}
 
 
@@ -944,25 +984,7 @@ func from_dict(d: Dictionary) -> PackedStringArray:
 		warnings.append("seed_mismatch")
 	clock.set_total_hours(JsonData.get_float(wd, "hours", clock.total_hours()))
 	play_time = JsonData.get_float(wd, "play_time", 0.0)
-	var pl: Dictionary = d.get("player", {})
-	var pos: Variant = pl.get("pos", [])
-	if typeof(pos) == TYPE_ARRAY and (pos as Array).size() >= 3:
-		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
-		# Не даём появиться под землёй, если рельеф изменился.
-		player_position.y = maxf(player_position.y, terrain.height_at(player_position.x, player_position.z))
-	player_yaw = JsonData.get_float(pl, "yaw", 0.0)
-	player_pitch = JsonData.get_float(pl, "pitch", 0.0)
-	active_slot = clampi(JsonData.get_int(pl, "active_slot", 0), 0, Inventory.HOTBAR_SIZE - 1)
-	stats.from_dict(pl.get("stats", {}))
-	var skipped: int = inventory.from_dict(d.get("inventory", {}))
-	if skipped > 0:
-		warnings.append("inventory_skipped_%d" % skipped)
-	crafting.from_dict(d.get("crafting", {}))
-	_respawn_cd.clear()
-	var cds: Variant = pl.get("respawn_cd", {})
-	if typeof(cds) == TYPE_DICTIONARY:
-		for k: Variant in cds:
-			_respawn_cd[int(String(k))] = float(cds[k])
+	warnings.append_array(player_from_dict(d))
 	var bskip: int = 0
 	if d.has("chunks") and typeof(d["chunks"]) == TYPE_DICTIONARY:
 		var chunks: Dictionary = d["chunks"]
@@ -982,4 +1004,29 @@ func from_dict(d: Dictionary) -> PackedStringArray:
 		warnings.append("building_skipped_%d" % bskip)
 	claims.from_dict(d.get("claims", {}))
 	active_slot_changed.emit(active_slot)
+	return warnings
+
+
+## Загружает своё у игрока (раздел player, inventory, crafting); мир не трогает.
+func player_from_dict(d: Dictionary) -> PackedStringArray:
+	var warnings: PackedStringArray = PackedStringArray()
+	var pl: Dictionary = d.get("player", {})
+	var pos: Variant = pl.get("pos", [])
+	if typeof(pos) == TYPE_ARRAY and (pos as Array).size() >= 3:
+		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		# Не даём появиться под землёй, если рельеф изменился.
+		player_position.y = maxf(player_position.y, terrain.height_at(player_position.x, player_position.z))
+	player_yaw = JsonData.get_float(pl, "yaw", 0.0)
+	player_pitch = JsonData.get_float(pl, "pitch", 0.0)
+	active_slot = clampi(JsonData.get_int(pl, "active_slot", 0), 0, Inventory.HOTBAR_SIZE - 1)
+	stats.from_dict(pl.get("stats", {}))
+	var skipped: int = inventory.from_dict(d.get("inventory", {}))
+	if skipped > 0:
+		warnings.append("inventory_skipped_%d" % skipped)
+	crafting.from_dict(d.get("crafting", {}))
+	_respawn_cd.clear()
+	var cds: Variant = pl.get("respawn_cd", {})
+	if typeof(cds) == TYPE_DICTIONARY:
+		for k: Variant in cds:
+			_respawn_cd[int(String(k))] = float(cds[k])
 	return warnings
