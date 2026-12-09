@@ -19,6 +19,7 @@ config/quit_on_go_back=false
 Events="*res://scripts/core/events.gd"
 Settings="*res://scripts/core/settings.gd"
 SaveGame="*res://scripts/core/save_game.gd"
+Net="*res://scripts/net/net.gd"
 
 [display]
 
