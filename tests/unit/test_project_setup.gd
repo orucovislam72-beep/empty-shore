@@ -101,6 +101,8 @@ func test_app_icons_are_png_and_exist() -> void:
 	for section: String in cfg.get_sections():
 		if not section.ends_with(".options"):
 			continue
+		if cfg.get_value(section.trim_suffix(".options"), "platform", "") != "Android":
+			continue
 		for key: String in ["launcher_icons/main_192x192", "launcher_icons/adaptive_foreground_432x432", "launcher_icons/adaptive_background_432x432", "launcher_icons/adaptive_monochrome_432x432"]:
 			var path: String = String(cfg.get_value(section, key, ""))
 			assert_true(path.ends_with(".png") and FileAccess.file_exists(path), "%s: %s" % [section, key])
@@ -133,7 +135,8 @@ func test_android_export_presets() -> void:
 		if section.ends_with(".options") or not section.begins_with("preset."):
 			continue
 		names[cfg.get_value(section, "name")] = section
-		assert_eq(cfg.get_value(section, "platform"), "Android")
+		if cfg.get_value(section, "platform") != "Android":
+			continue
 		assert_true(String(cfg.get_value(section, "include_filter")).contains("data/*.json"), "JSON-данные попадают в сборку")
 		assert_true(String(cfg.get_value(section, "exclude_filter")).contains("addons/gut/*"), "GUT не попадает в сборку")
 		var opts: String = section + ".options"
@@ -149,6 +152,12 @@ func test_android_export_presets() -> void:
 	assert_eq(cfg.get_value(aab, "gradle_build/export_format"), 1)
 	assert_eq(cfg.get_value(aab, "gradle_build/min_sdk"), "24")
 	assert_eq(cfg.get_value(aab, "gradle_build/target_sdk"), "36")
+	# Этап 4: выделенный сервер — тот же проект, экспорт под Linux без графики.
+	assert_true(names.has("Linux Server"))
+	var srv: String = String(names.get("Linux Server", ""))
+	assert_eq(cfg.get_value(srv, "platform"), "Linux")
+	assert_true(cfg.get_value(srv, "dedicated_server"))
+	assert_true(String(cfg.get_value(srv, "exclude_filter")).contains("addons/gut/*"), "GUT не попадает в сервер")
 
 
 ## Ищет строковые литералы вида "UPPER_CASE_KEY" с известными префиксами.
