@@ -143,6 +143,29 @@ func test_inventory_tap_tap_and_drop_move_items() -> void:
 	assert_eq(session.inventory.slot_id(from + 5), "wood", "перенос перетаскиванием")
 	_scene.call("_toggle_inventory")
 
+## Подгрузка чанков на ходу: персонаж бежит 12 м/с через несколько чанков, главный поток тратит на постройку
+## чанков не больше бюджета budget_ms (2 мс) за кадр. Цикл проверяет время перед каждым шагом, поэтому кадр
+## может превысить бюджет не больше чем на один шаг. Замер — на машине, где идут тесты (не телефон).
+func test_streaming_while_running_stays_in_frame_budget() -> void:
+	await _start_game()
+	var w: WorldStreamer = _scene.get_node("World")
+	var p: PlayerController = _scene.get_node("Player")
+	var start: Vector3 = p.global_position
+	await wait_physics_frames(30)
+	w.reset_stats()
+	var steps0: int = w.steps_done
+	var dt: float = 1.0 / 60.0
+	for f: int in 600:
+		var x: float = start.x + 12.0 * dt * float(f)
+		p.global_position = Vector3(x, w.height_at(x, start.z - 40.0) + 0.1, start.z - 40.0)
+		await wait_physics_frames(1)
+	var worst_ms: float = w.worst_frame_us / 1000.0
+	var step_ms: float = w.worst_step_us / 1000.0
+	gut.p("подгрузка на бегу: шагов %d, худший кадр %.2f мс, худший шаг %.2f мс, чанков загружено %d" % [w.steps_done - steps0, worst_ms, step_ms, w.loaded_count()])
+	assert_gt(w.steps_done - steps0, 0, "на бегу чанки достраивались")
+	assert_lte(worst_ms, 2.0 + step_ms + 0.05, "бюджет кадра: 2 мс + не больше одного шага")
+
+
 ## Перенести персонажа в pos, дождавшись подгрузки чанка со столкновениями (рельеф и деревья).
 func _teleport(pos: Vector3) -> void:
 	var p: PlayerController = _scene.get_node("Player")
